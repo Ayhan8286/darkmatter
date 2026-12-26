@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26  
 **Current stage:** Language specification complete for v0.1 draft; compiler implementation next  
-**Active task:** Implement the Rust compiler vertical slice against DM-LANG-0.1
+**Active task:** Implement the Rust compiler vertical slice against DM-LANG-0.1 (Issue #3: https://github.com/Ayhan8286/darkmatter/issues/3)
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
 
@@ -21,7 +21,7 @@ Then inspect the current branch, latest commits, source tree, issues, tests, and
 
 ## 2. Project in one paragraph
 
-Darkmatter is an AI-native universal software ecosystem intended to combine a precisely specified language, compiler, runtime/SDK, project Blueprint, AI-agent collaboration layer, developer tooling, package/build system, and staged multi-platform support. Its priorities are AI-native development, broad platform reach, performance, security, reliability, and human control. The current work is the first real compiler implementation.
+Darkmatter is an AI-native universal software ecosystem intended to combine a precisely specified language, compiler, runtime/SDK, project Blueprint, AI-agent collaboration layer, developer tooling, package/build system, and staged multi-platform support. Its priorities are AI-native development, broad platform reach, performance, security, reliability, and human control. The current work is the first real compiler implementation. Language-specification task #2 is complete and closed; implementation is tracked in issue #3.
 
 ## 3. Accepted compiler architecture
 
@@ -63,6 +63,9 @@ At last inspection:
 - The assistant container has no `rustc` or `cargo`; therefore it cannot claim local Rust builds or tests. Use Rust-enabled CI or a developer environment and report actual results.
 
 ## 6. Next exact implementation plan
+
+Tracking issue: https://github.com/Ayhan8286/darkmatter/issues/3
+
 
 Build a small Rust workspace or single crate with clear modules. Do not split into many crates prematurely.
 
