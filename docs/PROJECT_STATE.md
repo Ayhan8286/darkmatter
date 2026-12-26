@@ -89,8 +89,8 @@ Do not claim otherwise until code exists and reproducible checks pass.
 ## 5. Active work and tracking
 
 - Issue #1: compiler foundation evaluation — partially completed by ADR 0003; backend details remain deferred and should be tracked separately if needed.
-- Issue #2: define first language subset and semantics — specification DM-LANG-0.1 has been committed; close after reviewing the conformance and grammar documents.
-- Next engineering task: implement the Rust compiler vertical slice against DM-LANG-0.1.
+- Issue #2: define first language subset and semantics — completed and closed after committing DM-LANG-0.1.
+- Next engineering task: implement the Rust compiler vertical slice against DM-LANG-0.1 (Issue #3: https://github.com/Ayhan8286/darkmatter/issues/3).
 
 ## 6. Known environment limitation
 
@@ -108,6 +108,8 @@ The current assistant's execution container does not have `rustc` or `cargo` ins
 - No compiler code or tests have yet been implemented.
 
 ## 8. Exact next action
+
+Tracking issue: https://github.com/Ayhan8286/darkmatter/issues/3
 
 Create the initial Rust workspace and implement the v0.1 frontend and execution path in small tested increments:
 1. Source/span and diagnostic types.
