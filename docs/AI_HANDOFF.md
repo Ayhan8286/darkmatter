@@ -1,9 +1,9 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-26  
-**Current stage:** DM-LANG-0.1 frozen; compiler and diagnostics milestones complete  
-**Active task:** Design DM-LANG v0.2 and a staged self-hosting roadmap  
-**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/14  
+**Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 compiler/interpreter implemented; resource-safety audit ongoing  
+**Active task:** Complete DM-LANG v0.2 normative conformance and adversarial resource-safety audit  
+**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/15  
 **Completed tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6 (closed)
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
@@ -207,3 +207,38 @@ Implementation PRs #16–#19 are merged:
 Latest PR CI passed formatting, Clippy with warnings denied, 99 library tests, 7 CLI unit tests, 3 integration tests, and CLI smoke tests.
 
 **Issue #15 remains open.** Next action is a final conformance/resource-safety audit against every normative section of the v0.2 spec. Prioritize verifier limits and protection against adversarial/deep IR, diagnostic accumulation/caps, precise spans for new diagnostics, and missing semantic/runtime edge-case tests. Do not start native code generation or deferred language features. Keep the v0.1 corpus unchanged. No local Rust toolchain is available; use GitHub Actions for authoritative Rust verification.
+
+
+## 14. 2026-12-26 — latest session handoff: v0.2 resource safety
+
+This section supersedes earlier next-action notes in this handoff.
+
+### Current repository state
+- DM-LANG-0.1 remains frozen and unchanged.
+- DM-LANG-0.2 normative spec and grammar remain frozen at `spec/V0.2_LANGUAGE_SPEC.md` and `spec/V0.2_GRAMMAR.ebnf.md`.
+- PRs #16–#19 are merged and provide the complete v0.2 parser, semantic analysis, typed IR/verifier, reference interpreter, and CLI version selection.
+- PR #20 is merged: https://github.com/Ayhan8286/darkmatter/pull/20
+  - Enforces complete AST expression depth, including long left-associative chains and mixed-precedence shapes.
+  - Adds independent verifier limits for function count, parameter count, local count, expression depth, and total IR expression nodes.
+  - Main CI run #175 passed: https://github.com/Ayhan8286/darkmatter/actions/runs/51943326642
+- PR #21 is open and CI-green: https://github.com/Ayhan8286/darkmatter/pull/21
+  - Replaces recursive expression evaluation with an explicit heap-backed task/value stack.
+  - Preserves left-to-right operand/argument evaluation, lazy conditional branches, runtime diagnostics, and bounded function recursion.
+  - Adversarial nested-call test verifies DM4004 is reached without host expression-stack exhaustion.
+  - PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks: https://github.com/Ayhan8286/darkmatter/actions/runs/51943480270
+
+### Active issue
+Issue #15 remains open: https://github.com/Ayhan8286/darkmatter/issues/15
+
+### Exact next actions
+1. Confirm PR #21 remains green and merge it.
+2. Complete a line-by-line v0.2 spec-to-test matrix.
+3. Add tests for every diagnostic code, phase, source span, accumulation/cap behavior, argument type mismatch, bool inequality, runtime comparison operators, malformed typed-IR calls/signatures/branches, and verifier parameter/local/node limits.
+4. Re-run full CI and preserve the v0.1 suite unchanged.
+5. Close issue #15 only after all normative acceptance criteria are demonstrably covered.
+
+### Operating constraints
+- Current local environment has no Rust toolchain; GitHub Actions is authoritative. Never claim local cargo tests ran.
+- Preserve ADR 0003: Rust host, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
+- No native backend or deferred features in issue #15.
+- At end of the next substantial session, update this handoff, project state, roadmap, and issue comments with exact evidence.
