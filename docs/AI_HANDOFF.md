@@ -1,9 +1,9 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-26  
-**Current stage:** DM-LANG-0.1 conformance audit in progress; PRs #7–#9 merged  
-**Active task:** Finish rule-by-rule conformance audit and freeze DM-LANG-0.1  
-**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6
+**Current stage:** DM-LANG-0.1 frozen; compiler and diagnostics milestones complete  
+**Active task:** Plan the next language evolution/bootstrapping milestone without changing frozen v0.1  
+**Completed tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6 (closed)
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
 
@@ -49,26 +49,29 @@ Do not add parameters, multiple functions, booleans, strings, mutation, loops, c
 Repository files:
 - `Cargo.toml`, `Cargo.lock`
 - `rust-toolchain.toml` (Rust 1.101.0)
-- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 58 compiler unit tests)
+- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 68 compiler unit tests)
 - `src/main.rs` (CLI plus 3 source-location unit tests)
 - `examples/hello.dm`
 - `tests/conformance.rs` and 10 fixture files
+- `spec/V0.1_CONFORMANCE_MATRIX.md`
 - `.github/workflows/ci.yml`
 
 The initial implementation uses no third-party Rust dependencies and is a single crate. Keep it that way until module/crate boundaries offer a concrete benefit.
 
 ## 6. Latest verified CI
 
-GitHub Actions run #91:
-https://github.com/Ayhan8286/darkmatter/actions/runs/51926667406
+GitHub Actions run #116:
+https://github.com/Ayhan8286/darkmatter/actions/runs/51927481711
 
 On pinned Rust 1.101.0:
 - Formatting check passed.
 - Clippy with warnings denied passed.
-- 58 compiler unit tests passed.
+- 68 compiler unit tests passed.
 - 3 CLI source-location unit tests passed.
 - 3 spec-conformance integration tests passed.
 - CLI smoke checks passed, including running `examples/hello.dm` and checking expected output `42`.
+
+This run validates the source code at PR #13's head. Later commits recorded the spec freeze and updated documentation only.
 
 Always inspect the latest CI run before making claims about the current tip.
 
@@ -82,18 +85,19 @@ PR #5 was merged: https://github.com/Ayhan8286/darkmatter/pull/5
 - CI run #87 passed formatting, Clippy, 40 unit tests, 3 conformance integration tests, and CLI smoke checks.
 - Issue #4 is closed.
 
-## 8. Active conformance audit — issue #6
+## 8. Completed conformance audit — issue #6 closed
 
-Audit and freeze DM-LANG-0.1 against the compiler: https://github.com/Ayhan8286/darkmatter/issues/6
+Audit PRs #7–#13 are merged:
+- #7–#8: numeric bounds, arithmetic, precedence/associativity, comments, whitespace, UTF-8 spans, and unsupported syntax.
+- #9: CLI line/column positions for Unicode, CRLF, and tabs.
+- #10: exact compile-time and runtime primary spans.
+- #11: deterministic rejection of unsupported constructs and DM3004 clarification.
+- #12: remaining lexical/signature cases and normative-to-test conformance matrix.
+- #13: straight-line IR contract clarification and nested local-slot verification.
 
-Merged audit PRs:
-- PR #7: arithmetic/literal/lexical/unsupported-syntax/source-span coverage; 50 compiler unit tests.
-- PR #8: minimum-i64, overflow, associativity, unary, UTF-8, CRLF/EOF comment cases; 58 compiler unit tests.
-- PR #9: three CLI line/column mapping tests for one-based positions, Unicode scalar columns, CRLF, and tabs.
+The normative spec, grammar, and conformance matrix are frozen for v0.1. CI run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 integration tests, and CLI smoke checks.
 
-Latest CI run #91 passed formatting, Clippy, 58 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks.
-
-Remaining work: finish the normative rule-by-rule audit of diagnostic codes/spans and unsupported constructs; then mark the spec frozen only when coverage is complete. Do not add new language features or begin backend implementation during this audit.
+Do not change v0.1 syntax or observable semantics without a documented spec revision. The next work should first establish the next language-version and bootstrapping strategy through explicit design documents/ADRs.
 
 ## 9. Open decisions intentionally deferred
 
