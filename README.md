@@ -80,3 +80,26 @@ The compiler core is planned in Rust, with a Darkmatter-owned typed IR and a per
 ## v0.1 language specification
 
 The first normative language subset is defined in [DM-LANG-0.1](spec/V0.1_LANGUAGE_SPEC.md), with a [grammar extract](spec/V0.1_GRAMMAR.ebnf.md). It defines a single `main` function, immutable local bindings, i64 arithmetic, checked runtime behavior, diagnostics, and conformance examples. The compiler implementation has not started yet.
+
+## Build and run the current v0.1 implementation
+
+The repository contains an early compiler and reference interpreter for the DM-LANG-0.1 subset. It is not yet a stable release and does not support the deferred language features listed in the specification.
+
+**Required toolchain:** Rust 1.101.0 (pinned in `rust-toolchain.toml`).
+
+From the repository root:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets
+cargo run -- check examples/hello.dm
+cargo run -- run examples/hello.dm
+```
+
+The final command should print `42`.
+
+The `dm` CLI currently supports:
+- `dm check <file.dm>` — lex, parse, semantically validate, lower to typed IR, and verify.
+- `dm run <file.dm>` — perform the same checks, then execute the verified IR with the reference interpreter.
+
