@@ -76,7 +76,7 @@ fn push_diagnostic(diagnostics: &mut Vec<Diagnostic>, diagnostic: Diagnostic) {
     } else if diagnostics.len() == MAX_DIAGNOSTICS {
         diagnostics.push(Diagnostic::new(
             "DM9001",
-            format!("diagnostic limit ({MAX_DIAGNOSTICS}) reached; further errors suppressed"),
+            "diagnostic limit reached; further errors suppressed".to_owned(),
             diagnostic.span,
         ));
     }
@@ -86,61 +86,151 @@ fn lex(source: &str) -> (Vec<Token>, Vec<Diagnostic>) {
     let mut chars = source.char_indices().peekable();
     let mut tokens = Vec::new();
     let mut diagnostics = Vec::new();
+
     if source.len() > MAX_SOURCE_BYTES {
-        push_diagnostic(&mut diagnostics, Diagnostic::new("DM1003", format!("source file exceeds the {} byte limit", MAX_SOURCE_BYTES), Some(Span { start: 0, end: 1 })));
+        push_diagnostic(
+            &mut diagnostics,
+            Diagnostic::new(
+                "DM1003",
+                format!("source file exceeds the {} byte limit", MAX_SOURCE_BYTES),
+                Some(Span { start: 0, end: 1 }),
+            ),
+        );
         return (tokens, diagnostics);
     }
+
     while let Some((start, ch)) = chars.next() {
-        if matches!(ch, ' ' | '\t' | '\n' | '\r') { continue; }
+        if matches!(ch, ' ' | '\t' | '\n' | '\r') {
+            continue;
+        }
+
         if ch == '/' {
             if matches!(chars.peek(), Some((_, '/'))) {
                 chars.next();
                 while let Some((_, next)) = chars.peek().copied() {
-                    if matches!(next, '\n' | '\r') { break; }
+                    if matches!(next, '\n' | '\r') {
+                        break;
+                    }
                     chars.next();
                 }
                 continue;
             }
-            tokens.push(Token { kind: TokenKind::Slash, span: Span { start, end: start + 1 } });
+            tokens.push(Token {
+                kind: TokenKind::Slash,
+                span: Span {
+                    start,
+                    end: start + 1,
+                },
+            });
         } else if ch.is_ascii_alphabetic() || ch == '_' {
             let mut end = start + ch.len_utf8();
             while let Some((index, next)) = chars.peek().copied() {
-                if next.is_ascii_alphanumeric() || next == '_' { chars.next(); end = index + next.len_utf8(); } else { break; }
+                if next.is_ascii_alphanumeric() || next == '_' {
+                    chars.next();
+                    end = index + next.len_utf8();
+                } else {
+                    break;
+                }
             }
             let word = &source[start..end];
-            let kind = match word { "fn" => TokenKind::Fn, "let" => TokenKind::Let, "return" => TokenKind::Return, "i64" => TokenKind::I64, _ => TokenKind::Identifier(word.to_owned()) };
-            tokens.push(Token { kind, span: Span { start, end } });
+            let kind = match word {
+                "fn" => TokenKind::Fn,
+                "let" => TokenKind::Let,
+                "return" => TokenKind::Return,
+                "i64" => TokenKind::I64,
+                _ => TokenKind::Identifier(word.to_owned()),
+            };
+            tokens.push(Token {
+                kind,
+                span: Span { start, end },
+            });
         } else if ch.is_ascii_digit() {
             let mut end = start + 1;
             while let Some((index, next)) = chars.peek().copied() {
-                if next.is_ascii_digit() { chars.next(); end = index + 1; } else { break; }
+                if next.is_ascii_digit() {
+                    chars.next();
+                    end = index + 1;
+                } else {
+                    break;
+                }
             }
             let text = &source[start..end];
             match text.parse::<i64>() {
-                Ok(value) => tokens.push(Token { kind: TokenKind::Integer(value), span: Span { start, end } }),
-                Err(_) => push_diagnostic(&mut diagnostics, Diagnostic::new("DM1002", format!("integer literal is outside the supported i64 literal range: {text}"), Some(Span { start, end }))),
+                Ok(value) => tokens.push(Token {
+                    kind: TokenKind::Integer(value),
+                    span: Span { start, end },
+                }),
+                Err(_) => push_diagnostic(
+                    &mut diagnostics,
+                    Diagnostic::new(
+                        "DM1002",
+                        format!(
+                            "integer literal is outside the supported i64 literal range: {text}"
+                        ),
+                        Some(Span { start, end }),
+                    ),
+                ),
             }
         } else {
             let (kind, end) = match ch {
-                '(' => (Some(TokenKind::LeftParen), start + 1), ')' => (Some(TokenKind::RightParen), start + 1),
-                '{' => (Some(TokenKind::LeftBrace), start + 1), '}' => (Some(TokenKind::RightBrace), start + 1),
-                ':' => (Some(TokenKind::Colon), start + 1), ';' => (Some(TokenKind::Semicolon), start + 1),
-                '+' => (Some(TokenKind::Plus), start + 1), '*' => (Some(TokenKind::Star), start + 1),
-                '%' => (Some(TokenKind::Percent), start + 1), '=' => (Some(TokenKind::Equal), start + 1),
-                '-' if matches!(chars.peek(), Some((_, '>'))) => { let (index, _) = chars.next().unwrap_or((start + 1, '>')); (Some(TokenKind::Arrow), index + 1) },
+                '(' => (Some(TokenKind::LeftParen), start + 1),
+                ')' => (Some(TokenKind::RightParen), start + 1),
+                '{' => (Some(TokenKind::LeftBrace), start + 1),
+                '}' => (Some(TokenKind::RightBrace), start + 1),
+                ':' => (Some(TokenKind::Colon), start + 1),
+                ';' => (Some(TokenKind::Semicolon), start + 1),
+                '+' => (Some(TokenKind::Plus), start + 1),
+                '*' => (Some(TokenKind::Star), start + 1),
+                '%' => (Some(TokenKind::Percent), start + 1),
+                '=' => (Some(TokenKind::Equal), start + 1),
+                '-' if matches!(chars.peek(), Some((_, '>'))) => {
+                    let (index, _) = chars.next().unwrap_or((start + 1, '>'));
+                    (Some(TokenKind::Arrow), index + 1)
+                }
                 '-' => (Some(TokenKind::Minus), start + 1),
                 _ => (None, start + ch.len_utf8()),
             };
-            if let Some(kind) = kind { tokens.push(Token { kind, span: Span { start, end } }); }
-            else { push_diagnostic(&mut diagnostics, Diagnostic::new("DM1001", format!("invalid character {ch:?}"), Some(Span { start, end }))); }
+            if let Some(kind) = kind {
+                tokens.push(Token {
+                    kind,
+                    span: Span { start, end },
+                });
+            } else {
+                push_diagnostic(
+                    &mut diagnostics,
+                    Diagnostic::new(
+                        "DM1001",
+                        format!("invalid character {ch:?}"),
+                        Some(Span { start, end }),
+                    ),
+                );
+            }
         }
+
         if tokens.len() > MAX_TOKENS {
-            push_diagnostic(&mut diagnostics, Diagnostic::new("DM1004", format!("source exceeds the {MAX_TOKENS} token limit"), Some(Span { start, end: source.len() })));
+            push_diagnostic(
+                &mut diagnostics,
+                Diagnostic::new(
+                    "DM1004",
+                    format!("source exceeds the {MAX_TOKENS} token limit"),
+                    Some(Span {
+                        start,
+                        end: source.len(),
+                    }),
+                ),
+            );
             tokens.clear();
             break;
         }
     }
-    tokens.push(Token { kind: TokenKind::Eof, span: Span { start: source.len(), end: source.len() } });
+
+    tokens.push(Token {
+        kind: TokenKind::Eof,
+        span: Span {
+            start: source.len(),
+            end: source.len(),
+        },
+    });
     (tokens, diagnostics)
 }
 
