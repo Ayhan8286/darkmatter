@@ -115,3 +115,9 @@ The first implementation should be intentionally small but use the chosen long-t
 6. Test valid and invalid programs in CI.
 
 The slice is narrow in feature scope, not disposable in architecture.
+
+## 7. Accepted compiler foundation (ADR 0003)
+
+The compiler and core developer tooling are implemented in Rust. Darkmatter owns its typed semantic IR, and a permanent reference interpreter executes verified IR. Code generation remains behind backend interfaces. LLVM is the leading native-backend candidate, but its integration route and version are not selected. MLIR is deferred until concrete dataflow, tensor, heterogeneous-compute, or multi-level optimization requirements justify it.
+
+See decisions/0003-rust-compiler-core-and-semantic-ir.md, docs/TECHNOLOGY_DECISION_BRIEF.md, and docs/COMPILER_BLUEPRINT.md. This decision does not finalize source syntax, type-system details, memory model, concurrency model, ABI, or target support.
