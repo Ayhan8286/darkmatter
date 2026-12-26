@@ -3,7 +3,7 @@
 **Last verified:** 2026-12-26  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** DM-LANG-0.1 frozen; compiler vertical slice and diagnostics milestones complete  
+**Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 specification approved and frozen; v0.2 implementation queued  
 **Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. Diagnostics hardening is merged. Conformance audit PRs #7–#13 are merged. The language spec, grammar, and conformance matrix are frozen. GitHub Actions run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks on Rust 1.101.0.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
@@ -183,3 +183,22 @@ Added two explicitly non-normative drafts:
 The drafts make function declaration visibility, typed parameters/calls, i64/bool, comparison operators, value-producing if/else expressions, evaluation order, recursion, stack limit, typed IR/verifier invariants, and version selection reviewable. Proposed initial interpreter call-depth limit is 256 frames (DM4004 on exhaustion). Existing v0.1 invocation remains the default; v0.2 requires explicit selection. The drafts do not alter frozen v0.1.
 
 **Status:** awaiting owner review. They are not normative/frozen. Diagnostic-code allocation and resource limits still need finalization. No v0.2 implementation or implementation issue has started.
+
+
+## 14. DM-LANG-0.2 approved specification (2026-12-26)
+
+**Status:** Owner-approved and frozen. No v0.2 implementation is merged yet.
+
+Normative documents:
+- `spec/V0.2_LANGUAGE_SPEC.md`
+- `spec/V0.2_GRAMMAR.ebnf.md`
+
+The earlier `*_DRAFT*` files are superseded pointers only. Do not implement from them.
+
+Approved scope: multiple top-level functions, typed positional parameters and direct calls, recursion/mutual recursion, i64 and bool, immutable locals, comparisons/equality, typed if/else expressions, deterministic left-to-right evaluation, checked inherited i64 arithmetic, and a 256-active-frame call limit (DM4004). v0.1 remains the default during transition; v0.2 requires `--language-version 0.2`. Diagnostic codes and structural resource limits are normative in the spec.
+
+Deferred: loops, mutation, strings, user-defined types, collections, modules/imports, memory management, native code generation, packages, FFI, concurrency, async, and AI-agent runtime.
+
+ADR 0003 remains unchanged: Rust-hosted compiler, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
+
+**Next:** implement the interpreter-backed v0.2 vertical slice under issue #15. Preserve the frozen v0.1 corpus. Native code generation is out of scope.
