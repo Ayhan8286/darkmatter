@@ -114,7 +114,7 @@ Do not claim support for any feature outside DM-LANG-0.1.
 
 ## 9. Exact next action
 
-Continue issue #4:
+Continue issue #4: https://github.com/Ayhan8286/darkmatter/issues/4
 1. Review diagnostic code consistency and exact source-span behavior.
 2. Design bounded parser recovery and multi-diagnostic reporting.
 3. Decide whether to change the compile API to return a diagnostic collection.
