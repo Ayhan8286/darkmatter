@@ -1,8 +1,8 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-26  
-**Current stage:** Diagnostics hardening complete; DM-LANG-0.1 conformance audit next  
-**Active task:** Audit and freeze DM-LANG-0.1 against the compiler  
+**Current stage:** DM-LANG-0.1 conformance audit in progress; PRs #7–#9 merged  
+**Active task:** Finish rule-by-rule conformance audit and freeze DM-LANG-0.1  
 **Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
@@ -49,8 +49,8 @@ Do not add parameters, multiple functions, booleans, strings, mutation, loops, c
 Repository files:
 - `Cargo.toml`, `Cargo.lock`
 - `rust-toolchain.toml` (Rust 1.101.0)
-- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 40 unit tests)
-- `src/main.rs` (CLI)
+- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 58 compiler unit tests)
+- `src/main.rs` (CLI plus 3 source-location unit tests)
 - `examples/hello.dm`
 - `tests/conformance.rs` and 10 fixture files
 - `.github/workflows/ci.yml`
@@ -59,13 +59,14 @@ The initial implementation uses no third-party Rust dependencies and is a single
 
 ## 6. Latest verified CI
 
-GitHub Actions run #87:
-https://github.com/Ayhan8286/darkmatter/actions/runs/51925792822
+GitHub Actions run #91:
+https://github.com/Ayhan8286/darkmatter/actions/runs/51926667406
 
 On pinned Rust 1.101.0:
 - Formatting check passed.
 - Clippy with warnings denied passed.
-- 40 unit tests passed.
+- 58 compiler unit tests passed.
+- 3 CLI source-location unit tests passed.
 - 3 spec-conformance integration tests passed.
 - CLI smoke checks passed, including running `examples/hello.dm` and checking expected output `42`.
 
@@ -81,16 +82,18 @@ PR #5 was merged: https://github.com/Ayhan8286/darkmatter/pull/5
 - CI run #87 passed formatting, Clippy, 40 unit tests, 3 conformance integration tests, and CLI smoke checks.
 - Issue #4 is closed.
 
-## 8. Immediate next task — issue #6
+## 8. Active conformance audit — issue #6
 
 Audit and freeze DM-LANG-0.1 against the compiler: https://github.com/Ayhan8286/darkmatter/issues/6
 
-- Check every normative rule against actual implementation behavior.
-- Add boundary tests for i64 literals, overflow, division/remainder, precedence, comments, whitespace, and spans.
-- Resolve any spec/implementation mismatches explicitly.
-- Freeze the v0.1 subset only after CI passes.
+Merged audit PRs:
+- PR #7: arithmetic/literal/lexical/unsupported-syntax/source-span coverage; 50 compiler unit tests.
+- PR #8: minimum-i64, overflow, associativity, unary, UTF-8, CRLF/EOF comment cases; 58 compiler unit tests.
+- PR #9: three CLI line/column mapping tests for one-based positions, Unicode scalar columns, CRLF, and tabs.
 
-Do not add new language features or begin backend implementation during this audit.
+Latest CI run #91 passed formatting, Clippy, 58 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks.
+
+Remaining work: finish the normative rule-by-rule audit of diagnostic codes/spans and unsupported constructs; then mark the spec frozen only when coverage is complete. Do not add new language features or begin backend implementation during this audit.
 
 ## 9. Open decisions intentionally deferred
 
