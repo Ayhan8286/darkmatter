@@ -1536,10 +1536,6 @@ mod tests {
 
     #[test]
     fn arrow_token_and_exact_entry_signature_compile() {
-        assert_eq!(
-            run("fn main() -> i64 { return 42; }"),
-            Ok(42)
-        );
+        assert_eq!(run("fn main() -> i64 { return 42; }"), Ok(42));
     }
-
 }
