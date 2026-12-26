@@ -2,7 +2,7 @@ use std::env;
 use std::fs;
 use std::process::ExitCode;
 
-use darkmatter::{Diagnostic, RuntimeError, Span, compile, interpret};
+use darkmatter::{Diagnostic, RuntimeError, Span, compile_diagnostics, interpret};
 
 fn location(source: &str, offset: usize) -> (usize, usize) {
     let mut line = 1;
@@ -75,10 +75,12 @@ fn main() -> ExitCode {
         }
     };
 
-    let program = match compile(&source) {
+    let program = match compile_diagnostics(&source) {
         Ok(program) => program,
-        Err(diagnostic) => {
-            print_diagnostic(&path, &source, &diagnostic);
+        Err(diagnostics) => {
+            for diagnostic in &diagnostics {
+                print_diagnostic(&path, &source, diagnostic);
+            }
             return ExitCode::FAILURE;
         }
     };
