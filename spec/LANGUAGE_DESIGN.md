@@ -48,3 +48,8 @@ A language feature is not stable until:
 - Its type and error behavior are defined.
 - Positive and negative conformance tests exist.
 - Its interactions with safety, concurrency, and target backends are documented.
+
+
+## 6. v0.1 specification status
+
+The initial normative language subset is now defined in `V0.1_LANGUAGE_SPEC.md` (DM-LANG-0.1), with a grammar extract in `V0.1_GRAMMAR.ebnf.md`. The design questions in this document remain open for the full future language. They must not be mistaken for missing definitions in the narrow v0.1 subset or expanded into v0.1 without a specification revision.
