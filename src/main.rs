@@ -103,3 +103,29 @@ fn main() -> ExitCode {
         _ => ExitCode::from(2),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::location;
+
+    #[test]
+    fn location_uses_one_based_line_and_column_numbers() {
+        let source = "fn main() {\nreturn 42;\n}";
+        let offset = source.find("return").unwrap();
+        assert_eq!(location(source, offset), (2, 1));
+    }
+
+    #[test]
+    fn location_counts_unicode_scalar_values_not_utf8_bytes() {
+        let source = "fn main() {\n    évalue\n}";
+        let offset = source.find("value").unwrap();
+        assert_eq!(location(source, offset), (2, 6));
+    }
+
+    #[test]
+    fn location_handles_crlf_and_counts_tab_as_one_column() {
+        let source = "first\r\n\tsecond";
+        let offset = source.find("second").unwrap();
+        assert_eq!(location(source, offset), (2, 2));
+    }
+}
