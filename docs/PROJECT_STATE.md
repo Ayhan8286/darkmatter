@@ -4,7 +4,7 @@
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -245,3 +245,29 @@ PR #21 replaces recursive typed-expression evaluation with an explicit heap-back
 - Preserve the complete v0.1 corpus and default CLI behavior.
 
 Do not close issue #15 until these checks are complete and the latest main CI is green. No native backend, loops, mutation, strings, modules, packages, FFI, concurrency, async, or AI-agent runtime is part of this milestone. ADR 0003 remains unchanged.
+
+
+## 16. 2026-12-26 — v0.2 semantic/verifier coverage and conformance matrix
+
+**PR #22:** https://github.com/Ayhan8286/darkmatter/pull/22 — merged as `772b90cd92a0b5762b1b1602c8e3ade5751f0ef3`.  
+**PR CI run #190:** https://github.com/Ayhan8286/darkmatter/actions/runs/51946179341 — passed formatting, Clippy with warnings denied, 108 library tests, 7 CLI tests, 3 integration tests, and CLI smoke checks.
+
+PR #22 adds:
+- First- and later-argument type mismatch tests, including exact primary source spans.
+- Runtime tests for all ordered comparisons and boolean equality/inequality.
+- Independent verifier rejection tests for excessive parameter/local tables, malformed call targets/argument types, inconsistent function return signatures, and malformed conditional conditions/branches.
+
+**PR #23:** https://github.com/Ayhan8286/darkmatter/pull/23 — merged as `11e86e1b70245eb737d3d037db445f7697239efa`.  
+**PR CI run #192:** https://github.com/Ayhan8286/darkmatter/actions/runs/51946355462 — passed formatting, Clippy, tests, and CLI smoke checks.
+
+New audit artifact: `spec/V0.2_CONFORMANCE_MATRIX.md`. It maps normative v0.2 requirements to concrete tests and records remaining gaps. It explicitly distinguishes v0.2's separately implemented lexer/parser from the v0.1 test suite.
+
+**Issue #15 remains open.** Highest-priority remaining gaps:
+- v0.2-specific UTF-8/CRLF/tab/comment and malformed lexical/source-span tests.
+- Diagnostic accumulation and exact 64 diagnostics plus DM9001 suppression behaviour across v0.2 compilation.
+- Inherited arithmetic edge cases in the v0.2 interpreter (especially min-i64 divided/remaindered by -1, subtraction/multiplication overflow, and signed quotient/remainder).
+- Exact successful call-depth boundary test.
+- Independent verifier total-expression-node limit and remaining malformed-IR invariants.
+- Full exact diagnostic code/phase/primary-span matrix.
+
+Do not close issue #15 or begin native code generation until the matrix gaps are resolved with tests or an explicit owner-approved specification clarification.
