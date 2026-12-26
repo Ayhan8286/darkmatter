@@ -111,3 +111,11 @@ Every technology decision should produce:
 ## 7. Current status
 
 No compiler implementation language, IR framework, backend, or runtime strategy is accepted yet. The next step is a focused technical study followed by ADRs—not starting implementation on an arbitrary stack.
+
+## 8. Evaluation outcome: compiler core
+
+The initial comparison and accepted recommendation are documented in docs/TECHNOLOGY_DECISION_BRIEF.md and decisions/0003-rust-compiler-core-and-semantic-ir.md.
+
+Accepted: Rust for compiler and core tooling; Darkmatter-owned typed semantic IR; permanent reference interpreter for verified IR.
+
+Deferred: LLVM binding/version, native backend implementation, MLIR adoption, and WebAssembly backend/runtime details. Do not reopen accepted decisions without new evidence and a superseding ADR.
