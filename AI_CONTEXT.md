@@ -185,3 +185,13 @@ The compiler and core developer tooling use Rust. Darkmatter owns a typed semant
 Authoritative documents: decisions/0003-rust-compiler-core-and-semantic-ir.md, docs/TECHNOLOGY_DECISION_BRIEF.md, and docs/COMPILER_BLUEPRINT.md.
 
 These decisions do not finalize source grammar, type system, memory/resource model, concurrency model, ABI, or target support.
+## 10B. DM-LANG v0.2 and bootstrap proposal status
+
+Issue #14 has three non-normative design documents:
+- docs/LANGUAGE_CAPABILITY_GAP_ANALYSIS.md
+- spec/V0.2_PROPOSAL.md
+- docs/BOOTSTRAP_DESIGN.md
+
+Current recommendation: make v0.2 a small interpreter-backed language expansion with multiple functions, typed parameters/calls, i64/bool, comparisons, conditional expressions, immutable locals, and bounded call-stack semantics. Defer collections, strings, loops, modules, memory management, and host APIs to later design stages. Preserve v0.1 through explicit language-version selection. Keep Rust as Stage 0 and permanent reference implementation; Stage 1 is a future compiler written in DM-LANG, and Stage 2 is its self-rebuild.
+
+These documents are proposals, not accepted language semantics. Do not implement until owner review and a normative v0.2 specification. ADR 0003 remains accepted; no architecture decision has changed.
