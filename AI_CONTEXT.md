@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** First compiler implementation (DM-LANG-0.1).  
+**Current stage:** First compiler implementation complete; diagnostics hardening in PR #5, awaiting CI validation.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-26
 
@@ -93,6 +93,10 @@ The compiler implementation foundation is accepted in ADR 0003:
 
 See `decisions/0003-rust-compiler-core-and-semantic-ir.md` and `docs/TECHNOLOGY_DECISION_BRIEF.md`. Do not casually reopen accepted choices; a reversal requires new evidence and a superseding ADR.
 
+### Compiler implementation language vs. Darkmatter language
+
+Rust is the implementation language used to build the compiler and core developer tools. It is not the source language being designed for Darkmatter users. **DM-LANG is Darkmatter's own language**, with its own syntax, grammar, semantics, type system, and Darkmatter-owned typed IR. The current Rust compiler is an implementation vehicle for executing that specification; DM-LANG must not become a Rust wrapper or merely Rust syntax under another name. Future bootstrapping/self-hosting is a separate milestone and must be justified by a staged plan rather than assumed to be available now.
+
 ## 7. Language design status
 
 The first normative subset is specified in `spec/V0.1_LANGUAGE_SPEC.md` (DM-LANG-0.1). Its grammar extract is `spec/V0.1_GRAMMAR.ebnf.md`.
@@ -103,7 +107,7 @@ This is a narrow draft for implementation, not the complete future Darkmatter la
 
 ## 8. First milestone
 
-**Implementation status update:** The first Rust compiler vertical slice is implemented: lexer, parser, name resolver, typed IR/verifier, checked-i64 reference interpreter, CLI, example, 10 spec fixture files, and a spec-driven integration harness. GitHub Actions run #45 passed formatting, Clippy, 27 unit tests, 3 conformance integration tests, and CLI smoke checks on the pinned Rust 1.101.0 toolchain. The initial implementation issue is closed; the active task is diagnostics and parser-recovery hardening in issue #4: https://github.com/Ayhan8286/darkmatter/issues/4.
+**Implementation status update:** The first Rust compiler vertical slice is implemented: lexer, parser, name resolver, typed IR/verifier, checked-i64 reference interpreter, CLI, example, 10 spec fixture files, and a spec-driven integration harness. GitHub Actions run #45 passed formatting, Clippy, 27 unit tests, 3 conformance integration tests on the verified main-branch baseline, and CLI smoke checks on the pinned Rust 1.101.0 toolchain. The initial implementation issue is closed; diagnostics and parser-recovery hardening is in PR #5 for issue #4: https://github.com/Ayhan8286/darkmatter/issues/4 (PR: https://github.com/Ayhan8286/darkmatter/pull/5).
 
 The v0.1 implementation goal is a narrow but real end-to-end vertical slice using the accepted Rust foundation and the normative DM-LANG-0.1 subset:
 
