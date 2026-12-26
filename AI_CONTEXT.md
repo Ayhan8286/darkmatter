@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** Foundation and architecture definition.  
+**Current stage:** First compiler implementation (DM-LANG-0.1).  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-26
 
@@ -102,6 +102,8 @@ The v0.1 subset defines one `main` function, immutable local `let` bindings, `i6
 This is a narrow draft for implementation, not the complete future Darkmatter language. The memory/resource model, mutability beyond immutable locals, generics, effects, errors beyond v0.1 runtime traps, concurrency, modules, FFI, and ABI remain open or deferred. Do not infer support for features outside the specification.
 
 ## 8. First milestone
+
+**Implementation status update:** A minimal Rust crate, lexer, parser, name resolver, typed IR/verifier, reference interpreter, CLI, example program, and 20 unit tests are now committed. The last completed CI run passed formatting, Clippy, and all 20 tests. A pinned-toolchain CI run and CLI smoke checks are being finalized.
 
 The v0.1 implementation goal is a narrow but real end-to-end vertical slice using the accepted Rust foundation and the normative DM-LANG-0.1 subset:
 
