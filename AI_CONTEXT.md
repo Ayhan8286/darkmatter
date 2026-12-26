@@ -103,7 +103,7 @@ This is a narrow draft for implementation, not the complete future Darkmatter la
 
 ## 8. First milestone
 
-**Implementation status update:** A minimal Rust crate, lexer, parser, name resolver, typed IR/verifier, reference interpreter, CLI, example program, and 20 unit tests are now committed. The last completed CI run passed formatting, Clippy, and all 20 tests. A pinned-toolchain CI run and CLI smoke checks are being finalized.
+**Implementation status update:** The first Rust compiler vertical slice is implemented: lexer, parser, name resolver, typed IR/verifier, checked-i64 reference interpreter, CLI, example, 10 spec fixture files, and a spec-driven integration harness. GitHub Actions run #38 passed formatting, Clippy, 27 unit tests, 3 conformance integration tests, and CLI smoke checks on the pinned Rust 1.101.0 toolchain. The initial implementation issue is closed; the active task is diagnostics and parser-recovery hardening in issue #4.
 
 The v0.1 implementation goal is a narrow but real end-to-end vertical slice using the accepted Rust foundation and the normative DM-LANG-0.1 subset:
 
