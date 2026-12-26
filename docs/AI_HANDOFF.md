@@ -188,3 +188,22 @@ Implementation tracking issue: https://github.com/Ayhan8286/darkmatter/issues/15
 Next: inspect the live repository and issue #15, then implement the approved interpreter-backed v0.2 vertical slice in small reviewable PRs. Preserve v0.1 behaviour and conformance fixtures. Extend and independently verify typed IR before the interpreter executes new IR. Add tests for every approved semantic edge case and resource limit.
 
 Do not add native code generation, loops, strings, collections, modules, mutation, FFI, concurrency, or AI-agent runtime to this milestone. Do not alter ADR 0003 without evidence and a superseding ADR. CI must be green before merge; do not claim local Rust testing if the toolchain is unavailable.
+
+
+## 2026-12-26 — v0.2 implementation core merged
+
+The owner-approved v0.2 specification remains frozen in:
+- `spec/V0.2_LANGUAGE_SPEC.md`
+- `spec/V0.2_GRAMMAR.ebnf.md`
+
+Implementation PRs #16–#19 are merged:
+- v0.2 lexer/parser and AST.
+- Multi-function name resolution and i64/bool type checking.
+- Darkmatter-owned typed IR and independent verifier.
+- Reference interpreter with checked arithmetic, lazy if expressions, calls, recursion, and 256 active-frame limit.
+- CLI `--language-version 0.1|0.2`, with v0.1 preserved as the default.
+- v0.2 example and CI smoke tests.
+
+Latest PR CI passed formatting, Clippy with warnings denied, 99 library tests, 7 CLI unit tests, 3 integration tests, and CLI smoke tests.
+
+**Issue #15 remains open.** Next action is a final conformance/resource-safety audit against every normative section of the v0.2 spec. Prioritize verifier limits and protection against adversarial/deep IR, diagnostic accumulation/caps, precise spans for new diagnostics, and missing semantic/runtime edge-case tests. Do not start native code generation or deferred language features. Keep the v0.1 corpus unchanged. No local Rust toolchain is available; use GitHub Actions for authoritative Rust verification.
