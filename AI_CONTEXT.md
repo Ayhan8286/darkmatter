@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 is frozen. Compiler, diagnostics, and conformance audit milestones are complete. PRs #7–#13 merged; CI run #116 passed 68 compiler unit tests, 3 CLI unit tests, 3 integration tests, formatting, Clippy, and CLI smoke checks. Active next task: issue #14, DM-LANG v0.2 and staged self-hosting design.  
+**Current stage:** DM-LANG-0.1 is frozen. DM-LANG-0.2 compiler/interpreter is implemented; issue #15 owns the final normative conformance and resource-safety audit. PRs #16–#20 are merged; PR #21 is open with green CI. Current audit work covers bounded AST/IR depth and heap-backed interpreter expression evaluation.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-26
 
@@ -220,3 +220,20 @@ Implementation PRs #16–#19 are merged. The Rust-hosted compiler now includes a
 CLI behaviour: v0.1 remains the default; explicit versions use `--language-version 0.1` or `--language-version 0.2` for both `dm check` and `dm run`.
 
 The latest PR CI passed formatting, Clippy, 99 library tests, 7 CLI tests, 3 conformance integration tests, and CLI smoke tests. Issue #15 remains open for a final normative conformance/resource-safety audit. Next focus: verifier limits, adversarial/deep IR safety, diagnostic accumulation/caps and precise spans, and remaining semantic/runtime edge cases. Do not begin native code generation or deferred language features before this audit is complete.
+
+
+## 10F. Latest v0.2 resource-safety audit state (2026-12-26)
+
+This section supersedes the earlier 10A–10E "next task" notes.
+
+- Issue #14 (design) is complete and closed.
+- Issue #15 (v0.2 implementation plus final conformance/resource-safety audit) remains open.
+- PR #20 is merged. It enforces complete expression-tree depth and independent typed-IR structural limits (functions, parameters, locals, expression depth, total expression nodes). Main CI run #175 passed.
+- PR #21 is open and CI-green. It replaces recursive typed-expression evaluation with an explicit heap-backed task/value stack, preserving evaluation order, lazy if branches, runtime errors, and the 256-active-frame call limit. PR CI run #177 passed 103 library tests, 7 CLI tests, 3 integration tests, formatting, Clippy, and CLI smoke checks.
+- Latest known main commit after PR #20: `c6fe79c6126f072d9de1cd1bb9261c2bb61f8a32`. Documentation updates after that commit are being recorded separately.
+- Frozen v0.2 contracts remain in `spec/V0.2_LANGUAGE_SPEC.md` and `spec/V0.2_GRAMMAR.ebnf.md`. Do not treat `*_DRAFT*` files as normative.
+- Preserve frozen v0.1 and its default CLI selection. No native backend or deferred language features in this milestone.
+- Remaining: finish spec-to-test coverage for all diagnostics/spans/accumulation caps, semantic/runtime edge cases, malformed typed IR signatures/calls/branches, verifier parameter/local/node limits, and confirm latest main CI before closing issue #15.
+- ADR 0003 remains accepted: Rust compiler host, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
+
+Always inspect live repository, issue #15, PR #21, and latest CI before continuing. The local container lacks Rust/Cargo; do not claim local Rust tests.
