@@ -80,7 +80,7 @@ This is the latest verified implementation result at the time of this snapshot.
 
 ## 6. Known limitations and not yet implemented
 
-- The compiler currently reports the first compile-time error rather than recovering and aggregating multiple independent diagnostics.
+- The diagnostics-hardening branch adds multi-error reporting and bounded statement-level parser recovery; it is not yet merged or CI-verified.
 - No formatter, language server, REPL, project manifest, multi-file compilation, or package manager.
 - No native LLVM backend or WebAssembly backend.
 - No runtime/SDK beyond the reference interpreter.
@@ -109,10 +109,10 @@ Implemented in the PR branch (not yet CI-verified):
 - Parser recovers from malformed `let` statements at semicolon, next statement, return, block-close, or EOF boundaries.
 - Semantic analysis collects independent errors from separate bindings.
 - CLI prints all diagnostics returned by the new API.
-- Added explicit implementation limits: 1 MiB source, 65,536 tokens, 128 parenthesis nesting levels, and 512 expression nodes.
-- Added tests for lexical/syntax/semantic aggregation, UTF-8 byte spans, and resource limits.
+- Added explicit implementation limits: 1 MiB source, 65,536 tokens, 128 parenthesis nesting levels, 512 expression nodes, and 64 diagnostics plus a suppression notice.
+- Added tests for lexical/syntax/semantic aggregation, unexpected EOF without cascades, UTF-8 byte spans, diagnostic caps, and resource limits. The branch currently contains 38 unit tests plus the existing 3 integration tests; this is a test inventory, not a passing test result.
 
-**Validation status:** pending. The local environment has no Rust toolchain. No GitHub Actions run or passing result has yet been observed for PR #5; do not treat the prior run #45 as validation of this branch.
+**Validation status:** pending. The local environment has no Rust toolchain. GitHub currently reports no Actions runs or commit statuses for the PR head, despite the workflow being configured for pushes and pull requests. Do not treat the prior run #45 as validation of this branch.
 
 ## 9. Session log
 
@@ -131,14 +131,7 @@ Implemented in the PR branch (not yet CI-verified):
 ## 10. Exact next action
 
 Continue PR #5 and issue #4: https://github.com/Ayhan8286/darkmatter/pull/5 and https://github.com/Ayhan8286/darkmatter/issues/4
-1. Obtain CI execution for PR #5; fix formatting, compiler, Clippy, or test failures.
-2. Review parser recovery for missing-return and malformed-return cases; ensure no diagnostic cascades.
-3. Review resource-limit spans and ensure all recursive compiler paths remain bounded.
-4. Update project state and handoff only with actual CI evidence.
-5. Merge only after all checks pass.
-1. Review diagnostic code consistency and exact source-span behavior.
-2. Design bounded parser recovery and multi-diagnostic reporting.
-3. Decide whether to change the compile API to return a diagnostic collection.
-4. Add tests for independent errors, cascading-error suppression, unexpected EOF, malformed tokens, and resource limits.
-5. Keep DM-LANG-0.1 semantics unchanged unless the specification is deliberately revised.
-6. Update project state and handoff with exact CI evidence.
+1. Obtain a GitHub Actions run for PR #5; if pushes from the connected GitHub integration do not trigger workflows, enable/re-run Actions or trigger the workflow from GitHub.
+2. Fix any rustfmt, compiler, Clippy, test, or CLI failures.
+3. Review missing-return and malformed-return cases and resource-limit spans.
+4. Merge only after all checks pass.
