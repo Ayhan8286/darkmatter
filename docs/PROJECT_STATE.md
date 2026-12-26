@@ -160,3 +160,17 @@ AI_CONTEXT.md, AGENTS.md, the accepted ADRs, and the language specification rema
 ## 11. Exact next action
 
 DM-LANG-0.1 is frozen. Do not change its syntax or observable semantics without a documented specification revision. The next milestone is issue #14: design DM-LANG v0.2 and a staged self-hosting roadmap. Map the compiler's capability gaps, choose the smallest useful v0.2 feature set, define v0.1 compatibility, and design a verified Rust-hosted-to-DM-LANG bootstrap. Do not implement v0.2 before the proposal is reviewed.
+## 12. DM-LANG v0.2 and self-hosting design — proposal drafted
+
+**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/14
+
+Non-normative design documents have been added:
+- [Capability gap analysis](LANGUAGE_CAPABILITY_GAP_ANALYSIS.md) maps current compiler subsystems to language, standard-library, host-API, and build-system capabilities.
+- [DM-LANG-0.2 proposal](../spec/V0.2_PROPOSAL.md) proposes multiple functions, typed parameters/calls, i64/bool, comparisons, conditional expressions, immutable locals, and bounded call-stack semantics.
+- [Bootstrap design](BOOTSTRAP_DESIGN.md) defines Rust Stage 0, DM-LANG Stage 1, Stage 2 self-rebuild, trust checks, reproducibility, and host capability boundaries.
+
+**Recommendation:** prioritize language semantics and interpreter execution before native code generation. Keep collections, strings, loops, modules, memory model, and host APIs out of v0.2 pending separate design. v0.2 is not itself the self-hosting milestone.
+
+**Status:** proposal only; no language implementation or normative v0.2 specification has been started. Frozen v0.1 source, semantics, tests, and CI remain unchanged. ADR 0003 remains accepted; no architecture decision was reversed.
+
+**Owner review needed:** approve or revise the proposed v0.2 feature boundary, deferred features, interpreter-first sequencing, and explicit language-version selection before the normative spec and implementation issue are created.
