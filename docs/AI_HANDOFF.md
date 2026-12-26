@@ -138,3 +138,27 @@ At the end of meaningful work:
 - **Blockers:** [blockers, or none]
 - **Current status:** [what is actually working]
 - **Next exact action:** [one concrete next step]
+## 12. 2026-12-26 — Issue #14 design proposal drafted
+
+Created three non-normative documents:
+- docs/LANGUAGE_CAPABILITY_GAP_ANALYSIS.md
+- spec/V0.2_PROPOSAL.md
+- docs/BOOTSTRAP_DESIGN.md
+
+The capability analysis maps compiler components to language core, standard library, host/runtime APIs, and build/module-system needs. It concludes that v0.2 should first establish multi-function programs and typed branching; compiler data structures, strings, loops, modules, memory management, and host APIs should be staged later.
+
+The v0.2 proposal recommends:
+- Multiple functions, typed parameters, and calls.
+- i64 and bool, comparisons, and a typed if/else expression.
+- Immutable locals and explicit lexical-scope rules.
+- Bounded call-stack semantics and structured stack-exhaustion errors.
+- Explicit language-version selection to preserve frozen v0.1 behaviour.
+- Interpreter-first implementation; no native backend in this vertical slice.
+
+The bootstrap design defines Rust Stage 0, DM-LANG Stage 1, and Stage 2 self-rebuild. It requires conformance tests, independent IR verification, differential checks against the Rust reference interpreter, reproducible artifacts, provenance, and explicit host capabilities. DDC is a later hardening option, not a prerequisite.
+
+**No source code, v0.1 specification, grammar, or architecture decision was changed.** ADR 0003 remains accepted. No v0.2 feature is normative or implemented. No CI run was triggered by these documentation-only commits; latest recorded implementation evidence remains CI run #116.
+
+### Exact next action
+
+Owner review of spec/V0.2_PROPOSAL.md. After approval/revision, write a normative v0.2 language specification and grammar, then create one tightly scoped implementation issue. Do not begin implementation before that review.
