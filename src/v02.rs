@@ -166,7 +166,10 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
         return Err(vec![diagnostic(
             "DM1003",
             format!("source file exceeds the {MAX_SOURCE_BYTES} byte limit"),
-            Span { start: 0, end: source.len() },
+            Span {
+                start: 0,
+                end: source.len(),
+            },
         )]);
     }
 
@@ -224,11 +227,16 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
             match text.parse::<i64>() {
                 Ok(value) => (Some(TokenKind::Integer(value)), end),
                 Err(_) => {
-                    push_lex_diagnostic(&mut diagnostics, diagnostic(
-                        "DM1002",
-                        format!("integer literal is outside the supported i64 literal range: {text}"),
-                        Span { start, end },
-                    ));
+                    push_lex_diagnostic(
+                        &mut diagnostics,
+                        diagnostic(
+                            "DM1002",
+                            format!(
+                                "integer literal is outside the supported i64 literal range: {text}"
+                            ),
+                            Span { start, end },
+                        ),
+                    );
                     (None, end)
                 }
             }
@@ -276,26 +284,38 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
         };
 
         if let Some(kind) = kind {
-            tokens.push(Token { kind, span: Span { start, end } });
+            tokens.push(Token {
+                kind,
+                span: Span { start, end },
+            });
             if tokens.len() > MAX_TOKENS {
                 return Err(vec![diagnostic(
                     "DM1004",
                     format!("source exceeds the {MAX_TOKENS} token limit"),
-                    Span { start, end: source.len() },
+                    Span {
+                        start,
+                        end: source.len(),
+                    },
                 )]);
             }
         } else if ch == '!' && !matches!(next_char(source, end), Some('=')) {
-            push_lex_diagnostic(&mut diagnostics, diagnostic(
-                "DM1001",
-                "a lone '!' is not a valid v0.2 token",
-                Span { start, end },
-            ));
+            push_lex_diagnostic(
+                &mut diagnostics,
+                diagnostic(
+                    "DM1001",
+                    "a lone '!' is not a valid v0.2 token",
+                    Span { start, end },
+                ),
+            );
         } else if !ch.is_ascii_digit() {
-            push_lex_diagnostic(&mut diagnostics, diagnostic(
-                "DM1001",
-                format!("invalid character {ch:?}"),
-                Span { start, end },
-            ));
+            push_lex_diagnostic(
+                &mut diagnostics,
+                diagnostic(
+                    "DM1001",
+                    format!("invalid character {ch:?}"),
+                    Span { start, end },
+                ),
+            );
         }
     }
 
@@ -305,7 +325,10 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
 
     tokens.push(Token {
         kind: TokenKind::Eof,
-        span: Span { start: source.len(), end: source.len() },
+        span: Span {
+            start: source.len(),
+            end: source.len(),
+        },
     });
     Ok(tokens)
 }
@@ -323,7 +346,12 @@ struct Parser {
 
 impl Parser {
     fn new(tokens: Vec<Token>) -> Self {
-        Self { tokens, position: 0, nesting: 0, expression_nodes: 0 }
+        Self {
+            tokens,
+            position: 0,
+            nesting: 0,
+            expression_nodes: 0,
+        }
     }
 
     fn current(&self) -> &Token {
@@ -403,9 +431,9 @@ impl Parser {
         if !matches!(self.current().kind, TokenKind::RightParen) {
             loop {
                 if parameters.len() >= MAX_PARAMETERS {
-                    return Err(self.limit_error(format!(
-                        "parameter limit ({MAX_PARAMETERS}) exceeded"
-                    )));
+                    return Err(
+                        self.limit_error(format!("parameter limit ({MAX_PARAMETERS}) exceeded"))
+                    );
                 }
                 let (parameter_name, parameter_span) = self.identifier()?;
                 self.expect(TokenKind::Colon, "':' after parameter name")?;
@@ -425,8 +453,22 @@ impl Parser {
         self.expect(TokenKind::Arrow, "'->'")?;
         let return_type = self.parse_type()?;
         let body = self.parse_function_body(parameters.len())?;
-        let span = Span { start: start.start, end: body.return_value.span.end.max(self.tokens[self.position - 1].span.end) };
-        Ok(Function { name, name_span, parameters, return_type, body, span })
+        let span = Span {
+            start: start.start,
+            end: body
+                .return_value
+                .span
+                .end
+                .max(self.tokens[self.position - 1].span.end),
+        };
+        Ok(Function {
+            name,
+            name_span,
+            parameters,
+            return_type,
+            body,
+            span,
+        })
     }
 
     fn parse_function_body(&mut self, parameter_count: usize) -> Result<FunctionBody, Diagnostic> {
@@ -451,7 +493,10 @@ impl Parser {
         let return_value = self.parse_expression(0)?;
         self.expect(TokenKind::Semicolon, "';' after return expression")?;
         self.expect(TokenKind::RightBrace, "'}' after function body")?;
-        Ok(FunctionBody { bindings, return_value })
+        Ok(FunctionBody {
+            bindings,
+            return_value,
+        })
     }
 
     fn parse_let(&mut self) -> Result<LetBinding, Diagnostic> {
@@ -459,13 +504,25 @@ impl Parser {
         let (name, name_span) = self.identifier()?;
         self.expect(TokenKind::Equal, "'=' after local name")?;
         let value = self.parse_expression(0)?;
-        let end = self.expect(TokenKind::Semicolon, "';' after local binding")?.span;
-        Ok(LetBinding { name, name_span, value, span: Span { start: start.start, end: end.end } })
+        let end = self
+            .expect(TokenKind::Semicolon, "';' after local binding")?
+            .span;
+        Ok(LetBinding {
+            name,
+            name_span,
+            value,
+            span: Span {
+                start: start.start,
+                end: end.end,
+            },
+        })
     }
 
     fn parse_expression(&mut self, min_binding_power: u8) -> Result<Expr, Diagnostic> {
         if self.nesting >= MAX_NESTING {
-            return Err(self.limit_error(format!("expression nesting limit ({MAX_NESTING}) exceeded")));
+            return Err(
+                self.limit_error(format!("expression nesting limit ({MAX_NESTING}) exceeded"))
+            );
         }
         self.nesting += 1;
         let result = self.parse_expression_inner(min_binding_power);
@@ -506,12 +563,17 @@ impl Parser {
                 break;
             }
             if non_associative && seen_non_associative == Some(left_bp) {
-                return Err(self.error("comparison and equality operators cannot be chained without parentheses"));
+                return Err(self.error(
+                    "comparison and equality operators cannot be chained without parentheses",
+                ));
             }
             self.record_node()?;
             let operator_span = self.advance().span;
             let right = self.parse_expression(right_bp)?;
-            let span = Span { start: left.span.start, end: right.span.end };
+            let span = Span {
+                start: left.span.start,
+                end: right.span.end,
+            };
             left = Expr {
                 kind: ExprKind::Binary {
                     op,
@@ -534,7 +596,10 @@ impl Parser {
             let operator = self.advance();
             let value = self.parse_primary()?;
             return Ok(Expr {
-                span: Span { start: operator.span.start, end: value.span.end },
+                span: Span {
+                    start: operator.span.start,
+                    end: value.span.end,
+                },
                 kind: ExprKind::Negate {
                     value: Box::new(value),
                     operator_span: operator.span,
@@ -605,20 +670,37 @@ impl Parser {
         self.record_node()?;
         let start = self.expect(TokenKind::If, "'if'")?.span;
         let condition = self.parse_expression(0)?;
-        self.expect(TokenKind::LeftBrace, "'{' before conditional then-expression")?;
+        self.expect(
+            TokenKind::LeftBrace,
+            "'{' before conditional then-expression",
+        )?;
         let then_value = self.parse_expression(0)?;
-        self.expect(TokenKind::RightBrace, "'}' after conditional then-expression")?;
+        self.expect(
+            TokenKind::RightBrace,
+            "'}' after conditional then-expression",
+        )?;
         self.expect(TokenKind::Else, "'else' after conditional then-expression")?;
-        self.expect(TokenKind::LeftBrace, "'{' before conditional else-expression")?;
+        self.expect(
+            TokenKind::LeftBrace,
+            "'{' before conditional else-expression",
+        )?;
         let else_value = self.parse_expression(0)?;
-        let end = self.expect(TokenKind::RightBrace, "'}' after conditional else-expression")?.span;
+        let end = self
+            .expect(
+                TokenKind::RightBrace,
+                "'}' after conditional else-expression",
+            )?
+            .span;
         Ok(Expr {
             kind: ExprKind::If {
                 condition: Box::new(condition),
                 then_value: Box::new(then_value),
                 else_value: Box::new(else_value),
             },
-            span: Span { start: start.start, end: end.end },
+            span: Span {
+                start: start.start,
+                end: end.end,
+            },
         })
     }
 }
@@ -652,19 +734,26 @@ mod tests {
     fn parses_boolean_values_and_return_types() {
         let program = parse("fn check(value: bool) -> bool { return value; } fn main() -> i64 { return if check(true) { 1 } else { 0 }; }").unwrap();
         assert_eq!(program.functions[0].return_type, Type::Bool);
-        assert!(matches!(program.functions[1].body.return_value.kind, ExprKind::If { .. }));
+        assert!(matches!(
+            program.functions[1].body.return_value.kind,
+            ExprKind::If { .. }
+        ));
     }
 
     #[test]
     fn parses_direct_calls_and_nested_conditionals() {
         let program = parse("fn main() -> i64 { return if true { choose(1, 2) } else { if false { 3 } else { 4 } }; } fn choose(a: i64, b: i64) -> i64 { return a + b; }").unwrap();
-        assert!(matches!(program.functions[0].body.return_value.kind, ExprKind::If { .. }));
+        assert!(matches!(
+            program.functions[0].body.return_value.kind,
+            ExprKind::If { .. }
+        ));
     }
 
     #[test]
     fn parses_all_comparison_and_equality_operators() {
         for operator in ["<", "<=", ">", ">=", "==", "!="] {
-            let source = format!("fn main() -> i64 {{ return if 1 {operator} 2 {{ 1 }} else {{ 0 }}; }}");
+            let source =
+                format!("fn main() -> i64 {{ return if 1 {operator} 2 {{ 1 }} else {{ 0 }}; }}");
             assert!(parse(&source).is_ok(), "failed to parse {operator}");
         }
     }
@@ -672,7 +761,8 @@ mod tests {
     #[test]
     fn rejects_chained_comparisons_and_equalities() {
         for expression in ["1 < 2 < 3", "1 == 2 == 3"] {
-            let source = format!("fn main() -> i64 {{ return if {expression} {{ 1 }} else {{ 0 }}; }}");
+            let source =
+                format!("fn main() -> i64 {{ return if {expression} {{ 1 }} else {{ 0 }}; }}");
             assert_eq!(parse(&source).unwrap_err()[0].code, "DM2001");
         }
     }
@@ -686,42 +776,72 @@ mod tests {
     fn parses_left_associative_arithmetic() {
         let program = parse("fn main() -> i64 { return 20 - 5 - 3; }").unwrap();
         let expression = &program.functions[0].body.return_value;
-        assert!(matches!(expression.kind, ExprKind::Binary { op: BinaryOp::Subtract, .. }));
+        assert!(matches!(
+            expression.kind,
+            ExprKind::Binary {
+                op: BinaryOp::Subtract,
+                ..
+            }
+        ));
     }
 
     #[test]
     fn rejects_lone_bang_and_accepts_not_equal() {
-        assert_eq!(parse("fn main() -> i64 { return if !true { 1 } else { 0 }; }").unwrap_err()[0].code, "DM1001");
+        assert_eq!(
+            parse("fn main() -> i64 { return if !true { 1 } else { 0 }; }").unwrap_err()[0].code,
+            "DM1001"
+        );
         assert!(parse("fn main() -> i64 { return if 1 != 2 { 1 } else { 0 }; }").is_ok());
     }
 
     #[test]
     fn enforces_function_parameter_and_local_limits() {
-        let many_functions = format!("{}fn main() -> i64 {{ return 0; }}", "fn f() -> i64 { return 0; }".repeat(MAX_FUNCTIONS));
+        let many_functions = format!(
+            "{}fn main() -> i64 {{ return 0; }}",
+            "fn f() -> i64 { return 0; }".repeat(MAX_FUNCTIONS)
+        );
         assert_eq!(parse(&many_functions).unwrap_err()[0].code, "DM1005");
 
-        let params = (0..=MAX_PARAMETERS).map(|i| format!("p{i}: i64")).collect::<Vec<_>>().join(", ");
+        let params = (0..=MAX_PARAMETERS)
+            .map(|i| format!("p{i}: i64"))
+            .collect::<Vec<_>>()
+            .join(", ");
         let source = format!("fn main({params}) -> i64 {{ return 0; }}");
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
 
-        let locals = (0..=MAX_LOCALS).map(|i| format!("let v{i} = 0;")).collect::<String>();
+        let locals = (0..=MAX_LOCALS)
+            .map(|i| format!("let v{i} = 0;"))
+            .collect::<String>();
         let source = format!("fn main() -> i64 {{ {locals} return 0; }}");
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
     }
 
     #[test]
     fn enforces_expression_node_limit() {
-        let expression = (0..MAX_EXPRESSION_NODES).map(|_| "1").collect::<Vec<_>>().join(" + ");
+        let expression = (0..MAX_EXPRESSION_NODES)
+            .map(|_| "1")
+            .collect::<Vec<_>>()
+            .join(" + ");
         let source = format!("fn main() -> i64 {{ return {expression}; }}");
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
     }
 
     #[test]
     fn enforces_source_token_and_nesting_limits() {
-        assert_eq!(parse(&" ".repeat(MAX_SOURCE_BYTES + 1)).unwrap_err()[0].code, "DM1003");
-        let source = format!("fn main() -> i64 {{ return {}; }}", "1+".repeat(MAX_TOKENS / 2));
+        assert_eq!(
+            parse(&" ".repeat(MAX_SOURCE_BYTES + 1)).unwrap_err()[0].code,
+            "DM1003"
+        );
+        let source = format!(
+            "fn main() -> i64 {{ return {}; }}",
+            "1+".repeat(MAX_TOKENS / 2)
+        );
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1004");
-        let source = format!("fn main() -> i64 {{ return {}1{}; }}", "(".repeat(MAX_NESTING + 1), ")".repeat(MAX_NESTING + 1));
+        let source = format!(
+            "fn main() -> i64 {{ return {}1{}; }}",
+            "(".repeat(MAX_NESTING + 1),
+            ")".repeat(MAX_NESTING + 1)
+        );
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
     }
 }
