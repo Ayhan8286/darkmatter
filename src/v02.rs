@@ -1634,3 +1634,360 @@ mod semantic_tests {
         );
     }
 }
+
+const MAX_CALL_DEPTH: usize = 256;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuntimeValue {
+    I64(i64),
+    Bool(bool),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimeError {
+    pub code: &'static str,
+    pub message: String,
+    pub span: Span,
+}
+
+fn runtime_error(code: &'static str, message: impl Into<String>, span: Span) -> RuntimeError {
+    RuntimeError {
+        code,
+        message: message.into(),
+        span,
+    }
+}
+
+fn evaluate_typed_expression(
+    expression: &TypedExpr,
+    locals: &[RuntimeValue],
+    program: &TypedProgram,
+    active_frames: usize,
+) -> Result<RuntimeValue, RuntimeError> {
+    match &expression.kind {
+        TypedExprKind::I64(value) => Ok(RuntimeValue::I64(*value)),
+        TypedExprKind::Bool(value) => Ok(RuntimeValue::Bool(*value)),
+        TypedExprKind::Local(slot) => locals.get(*slot).copied().ok_or_else(|| {
+            runtime_error(
+                "DM5001",
+                format!("verified IR referenced missing local slot {slot}"),
+                expression.span,
+            )
+        }),
+        TypedExprKind::Call {
+            function_index,
+            arguments,
+        } => {
+            let mut values = Vec::with_capacity(arguments.len());
+            for argument in arguments {
+                values.push(evaluate_typed_expression(
+                    argument,
+                    locals,
+                    program,
+                    active_frames,
+                )?);
+            }
+            execute_function(
+                *function_index,
+                values,
+                expression.span,
+                program,
+                active_frames,
+            )
+        }
+        TypedExprKind::Negate {
+            value,
+            operator_span,
+        } => {
+            let RuntimeValue::I64(value) =
+                evaluate_typed_expression(value, locals, program, active_frames)?
+            else {
+                return Err(runtime_error(
+                    "DM5001",
+                    "verified IR unary negation produced a non-i64 value",
+                    *operator_span,
+                ));
+            };
+            value
+                .checked_neg()
+                .map(RuntimeValue::I64)
+                .ok_or_else(|| runtime_error("DM4001", "integer negation overflow", *operator_span))
+        }
+        TypedExprKind::Binary {
+            op,
+            left,
+            right,
+            operator_span,
+        } => {
+            let left = evaluate_typed_expression(left, locals, program, active_frames)?;
+            let right = evaluate_typed_expression(right, locals, program, active_frames)?;
+            evaluate_binary(*op, left, right, *operator_span)
+        }
+        TypedExprKind::If {
+            condition,
+            then_value,
+            else_value,
+        } => {
+            let RuntimeValue::Bool(condition) =
+                evaluate_typed_expression(condition, locals, program, active_frames)?
+            else {
+                return Err(runtime_error(
+                    "DM5001",
+                    "verified IR conditional condition produced a non-bool value",
+                    expression.span,
+                ));
+            };
+            if condition {
+                evaluate_typed_expression(then_value, locals, program, active_frames)
+            } else {
+                evaluate_typed_expression(else_value, locals, program, active_frames)
+            }
+        }
+    }
+}
+
+fn evaluate_binary(
+    op: BinaryOp,
+    left: RuntimeValue,
+    right: RuntimeValue,
+    operator_span: Span,
+) -> Result<RuntimeValue, RuntimeError> {
+    let overflow = |message: &str| runtime_error("DM4001", message, operator_span);
+    match (op, left, right) {
+        (BinaryOp::Add, RuntimeValue::I64(a), RuntimeValue::I64(b)) => a
+            .checked_add(b)
+            .map(RuntimeValue::I64)
+            .ok_or_else(|| overflow("integer addition overflow")),
+        (BinaryOp::Subtract, RuntimeValue::I64(a), RuntimeValue::I64(b)) => a
+            .checked_sub(b)
+            .map(RuntimeValue::I64)
+            .ok_or_else(|| overflow("integer subtraction overflow")),
+        (BinaryOp::Multiply, RuntimeValue::I64(a), RuntimeValue::I64(b)) => a
+            .checked_mul(b)
+            .map(RuntimeValue::I64)
+            .ok_or_else(|| overflow("integer multiplication overflow")),
+        (BinaryOp::Divide, RuntimeValue::I64(_), RuntimeValue::I64(0)) => {
+            Err(runtime_error("DM4002", "division by zero", operator_span))
+        }
+        (BinaryOp::Divide, RuntimeValue::I64(a), RuntimeValue::I64(b)) => a
+            .checked_div(b)
+            .map(RuntimeValue::I64)
+            .ok_or_else(|| overflow("integer division overflow")),
+        (BinaryOp::Remainder, RuntimeValue::I64(_), RuntimeValue::I64(0)) => {
+            Err(runtime_error("DM4003", "remainder by zero", operator_span))
+        }
+        (BinaryOp::Remainder, RuntimeValue::I64(a), RuntimeValue::I64(b)) => a
+            .checked_rem(b)
+            .map(RuntimeValue::I64)
+            .ok_or_else(|| overflow("integer remainder overflow")),
+        (BinaryOp::Less, RuntimeValue::I64(a), RuntimeValue::I64(b)) => {
+            Ok(RuntimeValue::Bool(a < b))
+        }
+        (BinaryOp::LessEqual, RuntimeValue::I64(a), RuntimeValue::I64(b)) => {
+            Ok(RuntimeValue::Bool(a <= b))
+        }
+        (BinaryOp::Greater, RuntimeValue::I64(a), RuntimeValue::I64(b)) => {
+            Ok(RuntimeValue::Bool(a > b))
+        }
+        (BinaryOp::GreaterEqual, RuntimeValue::I64(a), RuntimeValue::I64(b)) => {
+            Ok(RuntimeValue::Bool(a >= b))
+        }
+        (BinaryOp::Equal, a, b) => Ok(RuntimeValue::Bool(a == b)),
+        (BinaryOp::NotEqual, a, b) => Ok(RuntimeValue::Bool(a != b)),
+        _ => Err(runtime_error(
+            "DM5001",
+            "verified IR contains an operator/value type mismatch",
+            operator_span,
+        )),
+    }
+}
+
+fn execute_function(
+    function_index: usize,
+    arguments: Vec<RuntimeValue>,
+    call_span: Span,
+    program: &TypedProgram,
+    active_frames: usize,
+) -> Result<RuntimeValue, RuntimeError> {
+    if active_frames >= MAX_CALL_DEPTH {
+        return Err(runtime_error(
+            "DM4004",
+            format!("maximum active call depth ({MAX_CALL_DEPTH}) exceeded"),
+            call_span,
+        ));
+    }
+
+    let function = program.functions.get(function_index).ok_or_else(|| {
+        runtime_error(
+            "DM5001",
+            format!("verified IR references unknown function index {function_index}"),
+            call_span,
+        )
+    })?;
+    if arguments.len() != function.parameters.len() {
+        return Err(runtime_error(
+            "DM5001",
+            "verified IR call has an incorrect argument count",
+            call_span,
+        ));
+    }
+
+    let mut locals = arguments;
+    for (argument, parameter) in locals.iter().zip(&function.parameters) {
+        let matches_type = matches!(
+            (*argument, parameter.ty),
+            (RuntimeValue::I64(_), Type::I64) | (RuntimeValue::Bool(_), Type::Bool)
+        );
+        if !matches_type {
+            return Err(runtime_error(
+                "DM5001",
+                "verified IR call argument has an incorrect runtime type",
+                call_span,
+            ));
+        }
+    }
+
+    let frame_depth = active_frames + 1;
+    for binding in &function.bindings {
+        let value = evaluate_typed_expression(&binding.value, &locals, program, frame_depth)?;
+        locals.push(value);
+    }
+    evaluate_typed_expression(&function.return_value, &locals, program, frame_depth)
+}
+
+/// Execute verified v0.2 IR with checked i64 arithmetic and bounded call depth.
+///
+/// Only the entry function's i64 result is exposed as the program result.
+pub fn interpret(program: &TypedProgram) -> Result<i64, RuntimeError> {
+    verify_typed(program).map_err(|message| {
+        let span = program
+            .functions
+            .get(program.entry_function)
+            .map_or(Span { start: 0, end: 0 }, |function| {
+                function.return_value.span
+            });
+        runtime_error(
+            "DM5001",
+            format!("refusing to interpret unverified IR: {message}"),
+            span,
+        )
+    })?;
+
+    let entry = &program.functions[program.entry_function];
+    match execute_function(program.entry_function, Vec::new(), entry.span, program, 0)? {
+        RuntimeValue::I64(value) => Ok(value),
+        RuntimeValue::Bool(_) => Err(runtime_error(
+            "DM5001",
+            "verified entry function returned a non-i64 value",
+            entry.return_value.span,
+        )),
+    }
+}
+
+#[cfg(test)]
+mod interpreter_tests {
+    use super::*;
+
+    fn run(source: &str) -> Result<i64, String> {
+        let program = compile(source).map_err(|errors| errors[0].code.to_owned())?;
+        interpret(&program).map_err(|error| error.code.to_owned())
+    }
+
+    #[test]
+    fn interprets_multiple_functions_and_direct_calls() {
+        assert_eq!(
+            run(
+                "fn main() -> i64 { return sum(20, 22); } fn sum(a: i64, b: i64) -> i64 { return a + b; }"
+            ),
+            Ok(42)
+        );
+    }
+
+    #[test]
+    fn interprets_boolean_values_comparisons_and_conditionals() {
+        assert_eq!(
+            run(
+                "fn main() -> i64 { let positive = 5 > 0; return if positive == true { 42 } else { 0 }; }"
+            ),
+            Ok(42)
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return if 3 <= 2 { 0 } else { 42 }; }"),
+            Ok(42)
+        );
+    }
+
+    #[test]
+    fn evaluates_only_the_selected_conditional_branch() {
+        assert_eq!(
+            run("fn main() -> i64 { return if true { 42 } else { 1 / 0 }; }"),
+            Ok(42)
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return if false { 1 / 0 } else { 42 }; }"),
+            Ok(42)
+        );
+    }
+
+    #[test]
+    fn evaluates_function_arguments_from_left_to_right() {
+        let source = "fn main() -> i64 { return pair(9223372036854775807 + 1, 1 / 0); } fn pair(a: i64, b: i64) -> i64 { return a + b; }";
+        let program = compile(source).unwrap();
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(error.code, "DM4001");
+        assert_eq!(&source[error.span.start..error.span.end], "+");
+    }
+
+    #[test]
+    fn evaluates_binary_operands_from_left_to_right() {
+        let source = "fn main() -> i64 { return (9223372036854775807 + 1) + (1 / 0); }";
+        let program = compile(source).unwrap();
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(error.code, "DM4001");
+        assert_eq!(&source[error.span.start..error.span.end], "+");
+    }
+
+    #[test]
+    fn executes_recursive_and_mutually_recursive_functions() {
+        let source = "fn even(n: i64) -> bool { return if n == 0 { true } else { odd(n - 1) }; } fn odd(n: i64) -> bool { return if n == 0 { false } else { even(n - 1) }; } fn main() -> i64 { return if even(10) { 42 } else { 0 }; }";
+        assert_eq!(run(source), Ok(42));
+    }
+
+    #[test]
+    fn enforces_the_256_active_frame_limit_at_the_call_site() {
+        let source = "fn recurse(n: i64) -> i64 { return recurse(n + 1); } fn main() -> i64 { return recurse(0); }";
+        let program = compile(source).unwrap();
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(error.code, "DM4004");
+        assert_eq!(&source[error.span.start..error.span.end], "recurse(n + 1)");
+    }
+
+    #[test]
+    fn preserves_checked_arithmetic_runtime_errors() {
+        assert_eq!(
+            run("fn main() -> i64 { return 9223372036854775807 + 1; }"),
+            Err("DM4001".to_owned())
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return 5 / 0; }"),
+            Err("DM4002".to_owned())
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return 5 % 0; }"),
+            Err("DM4003".to_owned())
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return -(-9223372036854775807 - 1); }"),
+            Err("DM4001".to_owned())
+        );
+    }
+
+    #[test]
+    fn rejects_unverified_typed_ir_before_execution() {
+        let mut program = compile("fn main() -> i64 { return 42; }").unwrap();
+        program.functions[0].return_value.ty = Type::Bool;
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(error.code, "DM5001");
+        assert!(error.message.contains("unverified IR"));
+    }
+}
