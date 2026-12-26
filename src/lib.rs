@@ -740,44 +740,89 @@ pub fn interpret(program: &TypedProgram) -> Result<i64, RuntimeError> {
 
 pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>> {
     let (tokens, lexical_diagnostics) = lex(source);
-    if !lexical_diagnostics.is_empty() { return Err(lexical_diagnostics); }
+    if !lexical_diagnostics.is_empty() {
+        return Err(lexical_diagnostics);
+    }
+
     let mut parser = Parser::new(tokens);
     let parsed = match parser.parse_program() {
         Ok(parsed) => parsed,
         Err(error) => {
-            if parser.diagnostics.is_empty() { return Err(vec![error]); }
+            if parser.diagnostics.is_empty() {
+                return Err(vec![error]);
+            }
             let mut errors = parser.diagnostics;
-            if !errors.contains(&error) { errors.push(error); }
+            if !errors.contains(&error) {
+                push_diagnostic(&mut errors, error);
+            }
             return Err(errors);
         }
     };
+
     let mut diagnostics = Vec::new();
     if parsed.function_name != "main" {
-        push_diagnostic(&mut diagnostics, Diagnostic::new("DM3001", "the only v0.1 function must be named 'main'", Some(parsed.function_name_span)));
+        push_diagnostic(
+            &mut diagnostics,
+            Diagnostic::new(
+                "DM3001",
+                "the only v0.1 function must be named 'main'",
+                Some(parsed.function_name_span),
+            ),
+        );
     }
+
     let mut names = HashMap::new();
     let mut bindings = Vec::with_capacity(parsed.bindings.len());
     for binding in parsed.bindings {
         if names.contains_key(&binding.name) {
-            push_diagnostic(&mut diagnostics, Diagnostic::new("DM3002", format!("duplicate local binding '{}'", binding.name), Some(binding.name_span)));
+            push_diagnostic(
+                &mut diagnostics,
+                Diagnostic::new(
+                    "DM3002",
+                    format!("duplicate local binding '{}'", binding.name),
+                    Some(binding.name_span),
+                ),
+            );
             continue;
         }
         match resolve_expression(&binding.value, &names) {
             Ok(value) => {
                 let slot = bindings.len();
                 names.insert(binding.name.clone(), slot);
-                bindings.push(TypedBinding { slot, name: binding.name, value, span: binding.span });
+                bindings.push(TypedBinding {
+                    slot,
+                    name: binding.name,
+                    value,
+                    span: binding.span,
+                });
             }
             Err(error) => push_diagnostic(&mut diagnostics, error),
         }
     }
+
     let return_value = match resolve_expression(&parsed.return_value, &names) {
         Ok(value) => value,
-        Err(error) => { push_diagnostic(&mut diagnostics, error); return Err(diagnostics); }
+        Err(error) => {
+            push_diagnostic(&mut diagnostics, error);
+            return Err(diagnostics);
+        }
     };
-    if !diagnostics.is_empty() { return Err(diagnostics); }
-    let program = TypedProgram { bindings, return_value };
-    verify(&program).map_err(|message| vec![Diagnostic::new("DM5001", format!("internal typed IR verification failed: {message}"), None)])?;
+
+    if !diagnostics.is_empty() {
+        return Err(diagnostics);
+    }
+
+    let program = TypedProgram {
+        bindings,
+        return_value,
+    };
+    verify(&program).map_err(|message| {
+        vec![Diagnostic::new(
+            "DM5001",
+            format!("internal typed IR verification failed: {message}"),
+            None,
+        )]
+    })?;
     Ok(program)
 }
 
@@ -796,6 +841,14 @@ mod tests {
     fn run(source: &str) -> Result<i64, String> {
         let program = compile(source).map_err(|error| error.code.to_owned())?;
         interpret(&program).map_err(|error| error.code.to_owned())
+    }
+
+    #[test]
+    fn reports_unexpected_eof_without_panicking() {
+        let errors = compile_diagnostics("fn main() -> i64 { let value = 1 +").unwrap_err();
+        assert!(!errors.is_empty());
+        assert_eq!(errors[0].code, "DM2001");
+        assert_eq!(errors[0].span.unwrap().start, "fn main() -> i64 { let value = 1 +".len());
     }
 
     #[test]
