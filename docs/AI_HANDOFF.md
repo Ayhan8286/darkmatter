@@ -171,3 +171,20 @@ Created:
 These drafts expand the initial proposal into a concrete semantic and syntax contract for review. They define multiple functions, typed parameters/calls, i64/bool, comparisons, if/else expression branches, left-to-right evaluation, direct recursion, call-depth limit, typed IR/verifier requirements, and explicit language-version selection. The proposed call-depth limit is 256 active frames with structured runtime error DM4004.
 
 Both files remain explicitly proposed, non-normative, and unfrozen. No source code was changed. v0.1 remains frozen and is still the default version during transition. Diagnostic-code allocation and implementation resource limits need final review. Do not implement until the owner accepts the scope and drafts are finalized.
+
+
+## 2026-12-26 owner approval — v0.2 frozen; implementation next
+
+The owner explicitly approved the complete DM-LANG-0.2 design, including feature boundaries, conditional-expression syntax, comparison rules, exclusion of logical short-circuit operators, 256-frame call-depth limit, v0.1 default/version selection, diagnostic codes, and resource limits.
+
+Normative frozen documents:
+- `spec/V0.2_LANGUAGE_SPEC.md`
+- `spec/V0.2_GRAMMAR.ebnf.md`
+
+The `*_DRAFT*` files are superseded pointers only.
+
+Implementation tracking issue: https://github.com/Ayhan8286/darkmatter/issues/15
+
+Next: inspect the live repository and issue #15, then implement the approved interpreter-backed v0.2 vertical slice in small reviewable PRs. Preserve v0.1 behaviour and conformance fixtures. Extend and independently verify typed IR before the interpreter executes new IR. Add tests for every approved semantic edge case and resource limit.
+
+Do not add native code generation, loops, strings, collections, modules, mutation, FFI, concurrency, or AI-agent runtime to this milestone. Do not alter ADR 0003 without evidence and a superseding ADR. CI must be green before merge; do not claim local Rust testing if the toolchain is unavailable.
