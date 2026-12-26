@@ -221,7 +221,7 @@ This section supersedes earlier next-action notes in this handoff.
   - Enforces complete AST expression depth, including long left-associative chains and mixed-precedence shapes.
   - Adds independent verifier limits for function count, parameter count, local count, expression depth, and total IR expression nodes.
   - Main CI run #175 passed: https://github.com/Ayhan8286/darkmatter/actions/runs/51943326642
-- PR #21 is open and CI-green: https://github.com/Ayhan8286/darkmatter/pull/21
+- PR #21 is merged: https://github.com/Ayhan8286/darkmatter/pull/21
   - Replaces recursive expression evaluation with an explicit heap-backed task/value stack.
   - Preserves left-to-right operand/argument evaluation, lazy conditional branches, runtime diagnostics, and bounded function recursion.
   - Adversarial nested-call test verifies DM4004 is reached without host expression-stack exhaustion.
@@ -231,11 +231,10 @@ This section supersedes earlier next-action notes in this handoff.
 Issue #15 remains open: https://github.com/Ayhan8286/darkmatter/issues/15
 
 ### Exact next actions
-1. Confirm PR #21 remains green and merge it.
-2. Complete a line-by-line v0.2 spec-to-test matrix.
-3. Add tests for every diagnostic code, phase, source span, accumulation/cap behavior, argument type mismatch, bool inequality, runtime comparison operators, malformed typed-IR calls/signatures/branches, and verifier parameter/local/node limits.
-4. Re-run full CI and preserve the v0.1 suite unchanged.
-5. Close issue #15 only after all normative acceptance criteria are demonstrably covered.
+1. Complete a line-by-line v0.2 spec-to-test matrix.
+2. Add tests for every diagnostic code, phase, source span, accumulation/cap behavior, argument type mismatch, bool inequality, runtime comparison operators, malformed typed-IR calls/signatures/branches, and verifier parameter/local/node limits.
+3. Re-run full CI on the latest main commit and preserve the v0.1 suite unchanged.
+4. Close issue #15 only after all normative acceptance criteria are demonstrably covered.
 
 ### Operating constraints
 - Current local environment has no Rust toolchain; GitHub Actions is authoritative. Never claim local cargo tests ran.
