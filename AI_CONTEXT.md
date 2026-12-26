@@ -247,3 +247,12 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - New normative audit artifact: `spec/V0.2_CONFORMANCE_MATRIX.md`. It maps requirements to test names and marks known gaps rather than claiming full conformance.
 - Issue #15 remains open. Next priorities: v0.2-specific lexical/UTF-8/CRLF/tab/source-span tests; diagnostic accumulation and the 64 + DM9001 cap; inherited v0.1 arithmetic edge cases in the v0.2 interpreter; successful 256-frame boundary; verifier total-node limit and remaining malformed-IR invariants.
 - Do not start native code generation or close issue #15 until the matrix is satisfied. Preserve ADR 0003 and frozen v0.1.
+
+
+## 10H. v0.2 lexical/runtime/resource test coverage (2026-12-26)
+
+- PR #24 merged as `35d8a484fabed596d2892e3836e226ec538ac8db`; CI run #200 passed 113 library tests, 7 CLI tests, 3 integration tests, formatting, Clippy, and CLI smoke checks.
+- Added v0.2-specific UTF-8 byte-span, CRLF/tab/comment, lexical 64+DM9001 cap, inherited arithmetic edge-case, exact 256-frame boundary, and independent typed-IR total-expression-node tests.
+- Updated `spec/V0.2_CONFORMANCE_MATRIX.md`.
+- Highest-priority remaining audit item: implement bounded parser/semantic diagnostic accumulation consistent with the frozen 64 + DM9001 contract; current v0.2 parser and semantic checker stop at their first error.
+- Other remaining items: malformed parser/source-span cases and remaining malformed-IR invariants. Issue #15 remains open.
