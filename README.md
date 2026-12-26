@@ -103,3 +103,8 @@ The `dm` CLI currently supports:
 - `dm check <file.dm>` — lex, parse, semantically validate, lower to typed IR, and verify.
 - `dm run <file.dm>` — perform the same checks, then execute the verified IR with the reference interpreter.
 
+
+## Executable language conformance
+
+The specification examples are mirrored in `tests/fixtures/` and exercised by `tests/conformance.rs`. The latest verified CI run (#38) passed 27 unit tests and 3 integration tests, plus formatting, Clippy, and CLI smoke checks.
+
