@@ -1414,4 +1414,68 @@ mod tests {
         let source = "// start 🛰\r\nfn main() -> i64 { // inline\r\n return 42; } // eof";
         assert_eq!(run(source), Ok(42));
     }
+
+    #[test]
+    fn runtime_errors_point_to_the_operator_that_failed() {
+        let cases = [
+            ("fn main() -> i64 { return 10 / 0; }", "/", "DM4002"),
+            ("fn main() -> i64 { return 10 % 0; }", "%", "DM4003"),
+            (
+                "fn main() -> i64 { return -(-9223372036854775807 - 1); }",
+                "-",
+                "DM4001",
+            ),
+            (
+                "fn main() -> i64 { return (-9223372036854775807 - 1) / -1; }",
+                "/",
+                "DM4001",
+            ),
+            (
+                "fn main() -> i64 { return (-9223372036854775807 - 1) % -1; }",
+                "%",
+                "DM4001",
+            ),
+        ];
+
+        for (source, operator, expected_code) in cases {
+            let program = compile(source).expect("source should compile");
+            let error = interpret(&program).expect_err("case should fail at runtime");
+            assert_eq!(error.code, expected_code);
+            assert_eq!(
+                &source[error.span.start..error.span.end],
+                operator,
+                "wrong primary span for {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn out_of_range_integer_diagnostic_covers_the_literal() {
+        let source = "fn main() -> i64 { return 9223372036854775808; }";
+        let error = compile(source).unwrap_err();
+        let start = source.find("9223372036854775808").unwrap();
+        assert_eq!(error.code, "DM1002");
+        assert_eq!(
+            error.span,
+            Some(Span {
+                start,
+                end: start + "9223372036854775808".len(),
+            })
+        );
+    }
+
+    #[test]
+    fn duplicate_binding_diagnostic_points_to_the_second_declaration() {
+        let source = "fn main() -> i64 { let value = 1; let value = 2; return value; }";
+        let error = compile(source).unwrap_err();
+        let second = source.match_indices("value").nth(1).unwrap().0;
+        assert_eq!(error.code, "DM3002");
+        assert_eq!(
+            error.span,
+            Some(Span {
+                start: second,
+                end: second + "value".len(),
+            })
+        );
+    }
 }
