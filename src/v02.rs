@@ -845,3 +845,792 @@ mod tests {
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedProgram {
+    pub functions: Vec<TypedFunction>,
+    pub entry_function: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedFunction {
+    pub name: String,
+    pub parameters: Vec<TypedParameter>,
+    pub return_type: Type,
+    pub bindings: Vec<TypedBinding>,
+    pub local_types: Vec<Type>,
+    pub return_value: TypedExpr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedParameter {
+    pub name: String,
+    pub slot: usize,
+    pub ty: Type,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedBinding {
+    pub name: String,
+    pub slot: usize,
+    pub ty: Type,
+    pub value: TypedExpr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedExpr {
+    pub kind: TypedExprKind,
+    pub ty: Type,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypedExprKind {
+    I64(i64),
+    Bool(bool),
+    Local(usize),
+    Call {
+        function_index: usize,
+        arguments: Vec<TypedExpr>,
+    },
+    Negate {
+        value: Box<TypedExpr>,
+        operator_span: Span,
+    },
+    Binary {
+        op: BinaryOp,
+        left: Box<TypedExpr>,
+        right: Box<TypedExpr>,
+        operator_span: Span,
+    },
+    If {
+        condition: Box<TypedExpr>,
+        then_value: Box<TypedExpr>,
+        else_value: Box<TypedExpr>,
+    },
+}
+
+#[derive(Debug, Clone)]
+struct FunctionSignature {
+    parameter_types: Vec<Type>,
+    return_type: Type,
+}
+
+fn semantic_error(code: &'static str, message: impl Into<String>, span: Span) -> Diagnostic {
+    diagnostic(code, message, span)
+}
+
+fn mismatch(expected: Type, actual: Type, span: Span, context: &str) -> Diagnostic {
+    semantic_error(
+        "DM3009",
+        format!("{context} expects {expected:?}, found {actual:?}"),
+        span,
+    )
+}
+
+fn resolve_typed_expression(
+    expression: &Expr,
+    names: &std::collections::HashMap<String, (usize, Type)>,
+    function_names: &std::collections::HashMap<String, usize>,
+    signatures: &[FunctionSignature],
+) -> Result<TypedExpr, Diagnostic> {
+    let (kind, ty) = match &expression.kind {
+        ExprKind::Integer(value) => (TypedExprKind::I64(*value), Type::I64),
+        ExprKind::Boolean(value) => (TypedExprKind::Bool(*value), Type::Bool),
+        ExprKind::Name(name) => {
+            let (slot, ty) = names.get(name).copied().ok_or_else(|| {
+                semantic_error(
+                    "DM3003",
+                    format!("unresolved identifier '{name}'"),
+                    expression.span,
+                )
+            })?;
+            (TypedExprKind::Local(slot), ty)
+        }
+        ExprKind::Call {
+            function,
+            function_span,
+            arguments,
+        } => {
+            let function_index = function_names.get(function).copied().ok_or_else(|| {
+                semantic_error(
+                    "DM3007",
+                    format!("unknown function '{function}'"),
+                    *function_span,
+                )
+            })?;
+            let signature = &signatures[function_index];
+            if arguments.len() != signature.parameter_types.len() {
+                return Err(semantic_error(
+                    "DM3008",
+                    format!(
+                        "function '{function}' expects {} arguments, found {}",
+                        signature.parameter_types.len(),
+                        arguments.len()
+                    ),
+                    *function_span,
+                ));
+            }
+            let mut typed_arguments = Vec::with_capacity(arguments.len());
+            for (argument, expected) in arguments.iter().zip(&signature.parameter_types) {
+                let typed = resolve_typed_expression(argument, names, function_names, signatures)?;
+                if typed.ty != *expected {
+                    return Err(mismatch(
+                        *expected,
+                        typed.ty,
+                        typed.span,
+                        "function argument",
+                    ));
+                }
+                typed_arguments.push(typed);
+            }
+            (
+                TypedExprKind::Call {
+                    function_index,
+                    arguments: typed_arguments,
+                },
+                signature.return_type,
+            )
+        }
+        ExprKind::Negate {
+            value,
+            operator_span,
+        } => {
+            let value = resolve_typed_expression(value, names, function_names, signatures)?;
+            if value.ty != Type::I64 {
+                return Err(mismatch(
+                    Type::I64,
+                    value.ty,
+                    *operator_span,
+                    "unary negation",
+                ));
+            }
+            (
+                TypedExprKind::Negate {
+                    value: Box::new(value),
+                    operator_span: *operator_span,
+                },
+                Type::I64,
+            )
+        }
+        ExprKind::Binary {
+            op,
+            left,
+            right,
+            operator_span,
+        } => {
+            let left = resolve_typed_expression(left, names, function_names, signatures)?;
+            let right = resolve_typed_expression(right, names, function_names, signatures)?;
+            let result_type = match op {
+                BinaryOp::Add
+                | BinaryOp::Subtract
+                | BinaryOp::Multiply
+                | BinaryOp::Divide
+                | BinaryOp::Remainder => {
+                    if left.ty != Type::I64 {
+                        return Err(mismatch(
+                            Type::I64,
+                            left.ty,
+                            left.span,
+                            "arithmetic operator",
+                        ));
+                    }
+                    if right.ty != Type::I64 {
+                        return Err(mismatch(
+                            Type::I64,
+                            right.ty,
+                            right.span,
+                            "arithmetic operator",
+                        ));
+                    }
+                    Type::I64
+                }
+                BinaryOp::Less
+                | BinaryOp::LessEqual
+                | BinaryOp::Greater
+                | BinaryOp::GreaterEqual => {
+                    if left.ty != Type::I64 {
+                        return Err(mismatch(
+                            Type::I64,
+                            left.ty,
+                            left.span,
+                            "ordered comparison",
+                        ));
+                    }
+                    if right.ty != Type::I64 {
+                        return Err(mismatch(
+                            Type::I64,
+                            right.ty,
+                            right.span,
+                            "ordered comparison",
+                        ));
+                    }
+                    Type::Bool
+                }
+                BinaryOp::Equal | BinaryOp::NotEqual => {
+                    if left.ty != right.ty {
+                        return Err(semantic_error(
+                            "DM3009",
+                            format!(
+                                "equality operands must have the same type, found {:?} and {:?}",
+                                left.ty, right.ty
+                            ),
+                            *operator_span,
+                        ));
+                    }
+                    Type::Bool
+                }
+            };
+            (
+                TypedExprKind::Binary {
+                    op: *op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                    operator_span: *operator_span,
+                },
+                result_type,
+            )
+        }
+        ExprKind::If {
+            condition,
+            then_value,
+            else_value,
+        } => {
+            let condition = resolve_typed_expression(condition, names, function_names, signatures)?;
+            if condition.ty != Type::Bool {
+                return Err(mismatch(
+                    Type::Bool,
+                    condition.ty,
+                    condition.span,
+                    "if condition",
+                ));
+            }
+            let then_value =
+                resolve_typed_expression(then_value, names, function_names, signatures)?;
+            let else_value =
+                resolve_typed_expression(else_value, names, function_names, signatures)?;
+            if then_value.ty != else_value.ty {
+                return Err(semantic_error(
+                    "DM3009",
+                    format!(
+                        "if branches must have the same type, found {:?} and {:?}",
+                        then_value.ty, else_value.ty
+                    ),
+                    expression.span,
+                ));
+            }
+            let result_type = then_value.ty;
+            (
+                TypedExprKind::If {
+                    condition: Box::new(condition),
+                    then_value: Box::new(then_value),
+                    else_value: Box::new(else_value),
+                },
+                result_type,
+            )
+        }
+    };
+    Ok(TypedExpr {
+        kind,
+        ty,
+        span: expression.span,
+    })
+}
+
+fn type_check(program: &Program) -> Result<TypedProgram, Diagnostic> {
+    let mut function_names = std::collections::HashMap::new();
+    let mut signatures = Vec::with_capacity(program.functions.len());
+
+    for (index, function) in program.functions.iter().enumerate() {
+        if function_names.contains_key(&function.name) {
+            return Err(semantic_error(
+                "DM3005",
+                format!("duplicate function name '{}'", function.name),
+                function.name_span,
+            ));
+        }
+        function_names.insert(function.name.clone(), index);
+        signatures.push(FunctionSignature {
+            parameter_types: function.parameters.iter().map(|p| p.ty).collect(),
+            return_type: function.return_type,
+        });
+    }
+
+    let entry_function = function_names.get("main").copied().ok_or_else(|| {
+        let end = program.functions.last().map_or(0, |f| f.span.end);
+        semantic_error(
+            "DM3001",
+            "program must define exactly one 'fn main() -> i64' entry function",
+            Span { start: end, end },
+        )
+    })?;
+    let main = &program.functions[entry_function];
+    if !main.parameters.is_empty() || main.return_type != Type::I64 {
+        return Err(semantic_error(
+            "DM3001",
+            "entry function must have the exact signature 'fn main() -> i64'",
+            main.name_span,
+        ));
+    }
+
+    let mut typed_functions = Vec::with_capacity(program.functions.len());
+    for function in &program.functions {
+        let mut names = std::collections::HashMap::new();
+        let mut parameter_names = std::collections::HashSet::new();
+        let mut parameters = Vec::with_capacity(function.parameters.len());
+        let mut local_types =
+            Vec::with_capacity(function.parameters.len() + function.body.bindings.len());
+
+        for (slot, parameter) in function.parameters.iter().enumerate() {
+            if !parameter_names.insert(parameter.name.clone()) {
+                return Err(semantic_error(
+                    "DM3006",
+                    format!("duplicate parameter name '{}'", parameter.name),
+                    parameter.name_span,
+                ));
+            }
+            names.insert(parameter.name.clone(), (slot, parameter.ty));
+            local_types.push(parameter.ty);
+            parameters.push(TypedParameter {
+                name: parameter.name.clone(),
+                slot,
+                ty: parameter.ty,
+                span: parameter.name_span,
+            });
+        }
+
+        let mut bindings = Vec::with_capacity(function.body.bindings.len());
+        for binding in &function.body.bindings {
+            let value =
+                resolve_typed_expression(&binding.value, &names, &function_names, &signatures)?;
+            if names.contains_key(&binding.name) {
+                let code = if parameter_names.contains(&binding.name) {
+                    "DM3006"
+                } else {
+                    "DM3002"
+                };
+                return Err(semantic_error(
+                    code,
+                    format!("duplicate local binding '{}'", binding.name),
+                    binding.name_span,
+                ));
+            }
+            let slot = local_types.len();
+            local_types.push(value.ty);
+            names.insert(binding.name.clone(), (slot, value.ty));
+            bindings.push(TypedBinding {
+                name: binding.name.clone(),
+                slot,
+                ty: value.ty,
+                value,
+                span: binding.span,
+            });
+        }
+
+        let return_value = resolve_typed_expression(
+            &function.body.return_value,
+            &names,
+            &function_names,
+            &signatures,
+        )?;
+        if return_value.ty != function.return_type {
+            return Err(mismatch(
+                function.return_type,
+                return_value.ty,
+                return_value.span,
+                "function return",
+            ));
+        }
+
+        typed_functions.push(TypedFunction {
+            name: function.name.clone(),
+            parameters,
+            return_type: function.return_type,
+            bindings,
+            local_types,
+            return_value,
+            span: function.span,
+        });
+    }
+
+    let typed = TypedProgram {
+        functions: typed_functions,
+        entry_function,
+    };
+    verify_typed(&typed).map_err(|message| {
+        semantic_error(
+            "DM5001",
+            format!("internal v0.2 typed IR verification failed: {message}"),
+            program.functions[entry_function].span,
+        )
+    })?;
+    Ok(typed)
+}
+
+/// Compile a v0.2 source file through parsing, name resolution, and type checking.
+/// The returned program has passed the independent typed-IR verifier.
+pub fn compile(source: &str) -> Result<TypedProgram, Vec<Diagnostic>> {
+    let syntax = parse(source)?;
+    type_check(&syntax).map_err(|error| vec![error])
+}
+
+pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
+    fn verify_expression(
+        expression: &TypedExpr,
+        function: &TypedFunction,
+        program: &TypedProgram,
+        available: usize,
+    ) -> Result<Type, String> {
+        let inferred = match &expression.kind {
+            TypedExprKind::I64(_) => Type::I64,
+            TypedExprKind::Bool(_) => Type::Bool,
+            TypedExprKind::Local(slot) => {
+                if *slot >= available {
+                    return Err(format!("IR references unavailable local slot {slot}"));
+                }
+                let ty = function
+                    .local_types
+                    .get(*slot)
+                    .copied()
+                    .ok_or_else(|| format!("IR local slot {slot} has no declared type"))?;
+                if ty != expression.ty {
+                    return Err(format!(
+                        "IR local slot {slot} has an incorrect expression type"
+                    ));
+                }
+                ty
+            }
+            TypedExprKind::Call {
+                function_index,
+                arguments,
+            } => {
+                let target = program.functions.get(*function_index).ok_or_else(|| {
+                    format!("IR call references unknown function index {function_index}")
+                })?;
+                if arguments.len() != target.parameters.len() {
+                    return Err(format!(
+                        "IR call to '{}' has incorrect argument count",
+                        target.name
+                    ));
+                }
+                for (argument, parameter) in arguments.iter().zip(&target.parameters) {
+                    let actual = verify_expression(argument, function, program, available)?;
+                    if actual != parameter.ty {
+                        return Err(format!(
+                            "IR call argument type mismatch for function '{}'",
+                            target.name
+                        ));
+                    }
+                }
+                target.return_type
+            }
+            TypedExprKind::Negate { value, .. } => {
+                let ty = verify_expression(value, function, program, available)?;
+                if ty != Type::I64 {
+                    return Err("IR unary negation operand is not i64".to_owned());
+                }
+                Type::I64
+            }
+            TypedExprKind::Binary {
+                op, left, right, ..
+            } => {
+                let left_type = verify_expression(left, function, program, available)?;
+                let right_type = verify_expression(right, function, program, available)?;
+                match op {
+                    BinaryOp::Add
+                    | BinaryOp::Subtract
+                    | BinaryOp::Multiply
+                    | BinaryOp::Divide
+                    | BinaryOp::Remainder => {
+                        if left_type != Type::I64 || right_type != Type::I64 {
+                            return Err("IR arithmetic operands must both be i64".to_owned());
+                        }
+                        Type::I64
+                    }
+                    BinaryOp::Less
+                    | BinaryOp::LessEqual
+                    | BinaryOp::Greater
+                    | BinaryOp::GreaterEqual => {
+                        if left_type != Type::I64 || right_type != Type::I64 {
+                            return Err(
+                                "IR ordered comparison operands must both be i64".to_owned()
+                            );
+                        }
+                        Type::Bool
+                    }
+                    BinaryOp::Equal | BinaryOp::NotEqual => {
+                        if left_type != right_type {
+                            return Err("IR equality operands must have identical types".to_owned());
+                        }
+                        Type::Bool
+                    }
+                }
+            }
+            TypedExprKind::If {
+                condition,
+                then_value,
+                else_value,
+            } => {
+                if verify_expression(condition, function, program, available)? != Type::Bool {
+                    return Err("IR conditional condition is not bool".to_owned());
+                }
+                let then_type = verify_expression(then_value, function, program, available)?;
+                let else_type = verify_expression(else_value, function, program, available)?;
+                if then_type != else_type {
+                    return Err("IR conditional branches have different types".to_owned());
+                }
+                then_type
+            }
+        };
+        if inferred != expression.ty {
+            return Err(format!(
+                "IR expression type tag mismatch: inferred {inferred:?}, tagged {:?}",
+                expression.ty
+            ));
+        }
+        Ok(inferred)
+    }
+
+    if program.functions.is_empty() || program.entry_function >= program.functions.len() {
+        return Err("IR entry function index is invalid".to_owned());
+    }
+
+    let mut function_names = std::collections::HashSet::new();
+    for function in &program.functions {
+        if !function_names.insert(function.name.as_str()) {
+            return Err(format!(
+                "IR contains duplicate function '{}'",
+                function.name
+            ));
+        }
+    }
+
+    let entry = &program.functions[program.entry_function];
+    if entry.name != "main" || !entry.parameters.is_empty() || entry.return_type != Type::I64 {
+        return Err(
+            "IR entry function does not have the required main() -> i64 signature".to_owned(),
+        );
+    }
+
+    for function in &program.functions {
+        if function.local_types.len() != function.parameters.len() + function.bindings.len() {
+            return Err(format!(
+                "IR local type table size is invalid for '{}'",
+                function.name
+            ));
+        }
+        let mut names = std::collections::HashSet::new();
+        for (slot, parameter) in function.parameters.iter().enumerate() {
+            if parameter.slot != slot || function.local_types.get(slot) != Some(&parameter.ty) {
+                return Err(format!(
+                    "IR parameter slot invariant failed for '{}'",
+                    function.name
+                ));
+            }
+            if !names.insert(parameter.name.as_str()) {
+                return Err(format!(
+                    "IR contains duplicate parameter/local name in '{}'",
+                    function.name
+                ));
+            }
+        }
+        for (index, binding) in function.bindings.iter().enumerate() {
+            let expected_slot = function.parameters.len() + index;
+            if binding.slot != expected_slot
+                || function.local_types.get(expected_slot) != Some(&binding.ty)
+            {
+                return Err(format!(
+                    "IR local slot invariant failed for '{}'",
+                    function.name
+                ));
+            }
+            if !names.insert(binding.name.as_str()) {
+                return Err(format!(
+                    "IR contains duplicate parameter/local name in '{}'",
+                    function.name
+                ));
+            }
+            let inferred = verify_expression(&binding.value, function, program, expected_slot)?;
+            if inferred != binding.ty {
+                return Err(format!(
+                    "IR local initializer type mismatch for '{}'",
+                    binding.name
+                ));
+            }
+        }
+        let inferred = verify_expression(
+            &function.return_value,
+            function,
+            program,
+            function.local_types.len(),
+        )?;
+        if inferred != function.return_type {
+            return Err(format!("IR return type mismatch for '{}'", function.name));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod semantic_tests {
+    use super::*;
+
+    fn run_compile(source: &str) -> Result<TypedProgram, String> {
+        compile(source).map_err(|errors| errors[0].code.to_owned())
+    }
+
+    #[test]
+    fn type_checks_forward_calls_and_multiple_functions() {
+        let program = run_compile(
+            "fn main() -> i64 { return sum(20, 22); } fn sum(a: i64, b: i64) -> i64 { return a + b; }",
+        )
+        .unwrap();
+        assert_eq!(program.functions.len(), 2);
+        assert_eq!(program.entry_function, 0);
+        assert_eq!(program.functions[1].parameters[1].slot, 1);
+    }
+
+    #[test]
+    fn type_checks_boolean_parameters_and_returns() {
+        let program = run_compile(
+            "fn identity(value: bool) -> bool { return value; } fn main() -> i64 { return if identity(true) { 1 } else { 0 }; }",
+        )
+        .unwrap();
+        assert_eq!(program.functions[0].return_type, Type::Bool);
+    }
+
+    #[test]
+    fn type_checks_recursive_and_mutually_recursive_call_targets() {
+        let source = "fn even(n: i64) -> bool { return if n == 0 { true } else { odd(n - 1) }; } fn odd(n: i64) -> bool { return if n == 0 { false } else { even(n - 1) }; } fn main() -> i64 { return if even(8) { 1 } else { 0 }; }";
+        let program = run_compile(source).unwrap();
+        assert!(matches!(
+            program.functions[0].return_value.kind,
+            TypedExprKind::If { .. }
+        ));
+    }
+
+    #[test]
+    fn reports_missing_or_invalid_main() {
+        assert_eq!(
+            run_compile("fn helper() -> i64 { return 1; }").unwrap_err(),
+            "DM3001"
+        );
+        assert_eq!(
+            run_compile("fn main(value: i64) -> i64 { return value; }").unwrap_err(),
+            "DM3001"
+        );
+        assert_eq!(
+            run_compile("fn main() -> bool { return true; }").unwrap_err(),
+            "DM3001"
+        );
+    }
+
+    #[test]
+    fn reports_duplicate_function_and_parameter_names() {
+        assert_eq!(
+            run_compile("fn main() -> i64 { return 0; } fn main() -> i64 { return 1; }")
+                .unwrap_err(),
+            "DM3005"
+        );
+        assert_eq!(
+            run_compile(
+                "fn helper(a: i64, a: i64) -> i64 { return a; } fn main() -> i64 { return 0; }"
+            )
+            .unwrap_err(),
+            "DM3006"
+        );
+    }
+
+    #[test]
+    fn reports_duplicate_locals_and_parameter_local_collisions() {
+        assert_eq!(
+            run_compile("fn main() -> i64 { let x = 1; let x = 2; return x; }").unwrap_err(),
+            "DM3002"
+        );
+        assert_eq!(
+            run_compile(
+                "fn helper(x: i64) -> i64 { let x = 2; return x; } fn main() -> i64 { return 0; }"
+            )
+            .unwrap_err(),
+            "DM3006"
+        );
+    }
+
+    #[test]
+    fn reports_unknown_function_and_wrong_arity() {
+        assert_eq!(
+            run_compile("fn main() -> i64 { return missing(); }").unwrap_err(),
+            "DM3007"
+        );
+        assert_eq!(
+            run_compile("fn main() -> i64 { return add(1); } fn add(a: i64, b: i64) -> i64 { return a + b; }")
+                .unwrap_err(),
+            "DM3008"
+        );
+    }
+
+    #[test]
+    fn reports_unknown_local_and_type_mismatches() {
+        assert_eq!(
+            run_compile("fn main() -> i64 { return absent; }").unwrap_err(),
+            "DM3003"
+        );
+        assert_eq!(
+            run_compile("fn main() -> i64 { return true; }").unwrap_err(),
+            "DM3009"
+        );
+        assert_eq!(
+            run_compile("fn main() -> i64 { return if 1 { 1 } else { 0 }; }").unwrap_err(),
+            "DM3009"
+        );
+        assert_eq!(
+            run_compile("fn main() -> i64 { return if true { 1 } else { false }; }").unwrap_err(),
+            "DM3009"
+        );
+    }
+
+    #[test]
+    fn checks_operator_operand_types() {
+        assert_eq!(
+            run_compile("fn main() -> i64 { return true + 1; }").unwrap_err(),
+            "DM3009"
+        );
+        assert_eq!(
+            run_compile("fn main() -> i64 { return if true < 1 { 1 } else { 0 }; }").unwrap_err(),
+            "DM3009"
+        );
+        assert_eq!(
+            run_compile("fn main() -> i64 { return if true == 1 { 1 } else { 0 }; }").unwrap_err(),
+            "DM3009"
+        );
+    }
+
+    #[test]
+    fn verifies_typed_program_and_rejects_tampered_type_tags() {
+        let mut program = run_compile("fn main() -> i64 { return 42; }").unwrap();
+        assert!(verify_typed(&program).is_ok());
+        program.functions[0].return_value.ty = Type::Bool;
+        assert!(verify_typed(&program).is_err());
+    }
+
+    #[test]
+    fn verifier_rejects_forward_local_slot_in_initializer() {
+        let mut program = run_compile(
+            "fn main() -> i64 { let first = 1; let second = first + 2; return second; }",
+        )
+        .unwrap();
+        if let TypedExprKind::Binary { right, .. } =
+            &mut program.functions[0].bindings[1].value.kind
+        {
+            right.kind = TypedExprKind::Local(2);
+        }
+        assert!(
+            verify_typed(&program)
+                .unwrap_err()
+                .contains("unavailable local slot")
+        );
+    }
+}
