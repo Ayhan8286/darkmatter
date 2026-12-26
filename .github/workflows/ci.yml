@@ -35,3 +35,7 @@ jobs:
         run: |
           cargo run -- check examples/hello.dm
           test "$(cargo run --quiet -- run examples/hello.dm)" = "42"
+          cargo run -- check --language-version 0.2 examples/v0.2.dm
+          test "$(cargo run --quiet -- run --language-version 0.2 examples/v0.2.dm)" = "42"
+          cargo run -- check --language-version 0.1 examples/hello.dm
+          test "$(cargo run --quiet -- run --language-version 0.1 examples/hello.dm)" = "42"
