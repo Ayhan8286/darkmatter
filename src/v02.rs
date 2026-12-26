@@ -7,6 +7,19 @@ const MAX_FUNCTIONS: usize = 256;
 const MAX_PARAMETERS: usize = 64;
 const MAX_LOCALS: usize = 4_096;
 const MAX_EXPRESSION_NODES: usize = 16_384;
+const MAX_DIAGNOSTICS: usize = 64;
+
+fn push_lex_diagnostic(diagnostics: &mut Vec<Diagnostic>, item: Diagnostic) {
+    if diagnostics.len() < MAX_DIAGNOSTICS {
+        diagnostics.push(item);
+    } else if diagnostics.len() == MAX_DIAGNOSTICS {
+        diagnostics.push(diagnostic(
+            "DM9001",
+            "diagnostic limit reached; further errors suppressed",
+            item.span.unwrap_or(Span { start: 0, end: 0 }),
+        ));
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Type {
@@ -211,7 +224,7 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
             match text.parse::<i64>() {
                 Ok(value) => (Some(TokenKind::Integer(value)), end),
                 Err(_) => {
-                    diagnostics.push(diagnostic(
+                    push_lex_diagnostic(&mut diagnostics, diagnostic(
                         "DM1002",
                         format!("integer literal is outside the supported i64 literal range: {text}"),
                         Span { start, end },
@@ -272,13 +285,13 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
                 )]);
             }
         } else if ch == '!' && !matches!(next_char(source, end), Some('=')) {
-            diagnostics.push(diagnostic(
+            push_lex_diagnostic(&mut diagnostics, diagnostic(
                 "DM1001",
                 "a lone '!' is not a valid v0.2 token",
                 Span { start, end },
             ));
         } else if !ch.is_ascii_digit() {
-            diagnostics.push(diagnostic(
+            push_lex_diagnostic(&mut diagnostics, diagnostic(
                 "DM1001",
                 format!("invalid character {ch:?}"),
                 Span { start, end },
@@ -426,6 +439,13 @@ impl Parser {
                 )));
             }
             bindings.push(self.parse_let()?);
+        }
+        if matches!(self.current().kind, TokenKind::RightBrace) {
+            return Err(diagnostic(
+                "DM2002",
+                "function body must end with a return statement",
+                self.current().span,
+            ));
         }
         self.expect(TokenKind::Return, "'return' after local declarations")?;
         let return_value = self.parse_expression(0)?;
@@ -684,7 +704,7 @@ mod tests {
         let source = format!("fn main({params}) -> i64 {{ return 0; }}");
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
 
-        let locals = (0..MAX_LOCALS).map(|i| format!("let v{i} = 0;")).collect::<String>();
+        let locals = (0..=MAX_LOCALS).map(|i| format!("let v{i} = 0;")).collect::<String>();
         let source = format!("fn main() -> i64 {{ {locals} return 0; }}");
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
     }
