@@ -1360,8 +1360,7 @@ mod tests {
 
     #[test]
     fn negating_minimum_i64_is_a_runtime_overflow() {
-        let source =
-            "fn main() -> i64 { return -(-9223372036854775807 - 1); }";
+        let source = "fn main() -> i64 { return -(-9223372036854775807 - 1); }";
         assert_eq!(run(source), Err("DM4001".to_owned()));
     }
 
@@ -1415,5 +1414,4 @@ mod tests {
         let source = "// start 🛰\r\nfn main() -> i64 { // inline\r\n return 42; } // eof";
         assert_eq!(run(source), Ok(42));
     }
-
 }
