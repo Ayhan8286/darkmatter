@@ -385,6 +385,7 @@ impl Parser {
                 })
             }
             TokenKind::Identifier(name) => {
+                self.record_expression_node()?;
                 let token = self.advance();
                 Ok(Expr {
                     kind: ExprKind::Name(name),
@@ -741,6 +742,15 @@ mod tests {
         let source = format!("fn main() -> i64 {{ return {}; }}", "1+".repeat(MAX_TOKENS / 2));
         let errors = compile_diagnostics(&source).unwrap_err();
         assert!(errors.iter().any(|error| error.code == "DM1004"));
+    }
+
+    #[test]
+    fn rejects_expression_tree_larger_than_configured_limit() {
+        let expression = (0..MAX_EXPRESSION_NODES).map(|_| "1").collect::<Vec<_>>().join(" + ");
+        let source = format!("fn main() -> i64 {{ return {expression}; }}");
+        let errors = compile_diagnostics(&source).unwrap_err();
+        assert_eq!(errors[0].code, "DM2001");
+        assert!(errors[0].message.contains("expression node limit"));
     }
 
     #[test]
