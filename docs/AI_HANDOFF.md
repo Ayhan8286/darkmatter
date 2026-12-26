@@ -91,3 +91,11 @@ Append a new dated section using this structure:
 - **Next exact action:** [one concrete next step]
 
 The next assistant should be able to continue from the final "Next exact action" after checking the live repository.
+
+## 9. Update — 2026-12-26 compiler foundation
+
+**Accepted decision:** ADR 0003 selects Rust for compiler/core tooling, a Darkmatter-owned typed semantic IR, and a permanent reference interpreter for verified IR. Code generation stays behind backend interfaces. LLVM is the leading native-backend candidate but is not integrated or version-pinned. MLIR is deferred until justified by concrete requirements.
+
+Read decisions/0003-rust-compiler-core-and-semantic-ir.md, docs/TECHNOLOGY_DECISION_BRIEF.md, and docs/COMPILER_BLUEPRINT.md.
+
+**Important:** No production compiler source code exists yet. The next exact task is to define the smallest coherent language subset and its precise semantics (including integer behavior and diagnostics), then create the Rust workspace and implement lexer → parser → semantic checks → typed IR → verifier → reference interpreter. Keep every step tested and update this handoff.
