@@ -99,6 +99,7 @@ Do not claim support for any feature outside DM-LANG-0.1.
 - Issue #3: implement the Rust compiler vertical slice — closed; initial compiler, conformance fixtures, and CI verified.
 - Issue #4: harden compiler diagnostics and parser error recovery — closed; PR #5 merged and CI run #87 passed.
 - Issue #6: audit and freeze DM-LANG-0.1 against the compiler — closed; PRs #7–#13 merged and spec frozen.
+- Issue #14: design DM-LANG v0.2 and a staged self-hosting roadmap — active.
 
 ## 8. Completed diagnostics hardening
 
@@ -158,4 +159,4 @@ AI_CONTEXT.md, AGENTS.md, the accepted ADRs, and the language specification rema
 
 ## 11. Exact next action
 
-DM-LANG-0.1 is frozen. Do not change its syntax or observable semantics without a documented specification revision. The next milestone should be a deliberate design decision for the language's next version and bootstrapping path, with compatibility rules and ADRs before implementation. Keep native backend work, self-hosting, and broader ecosystem expansion separate milestones.
+DM-LANG-0.1 is frozen. Do not change its syntax or observable semantics without a documented specification revision. The next milestone is issue #14: design DM-LANG v0.2 and a staged self-hosting roadmap. Map the compiler's capability gaps, choose the smallest useful v0.2 feature set, define v0.1 compatibility, and design a verified Rust-hosted-to-DM-LANG bootstrap. Do not implement v0.2 before the proposal is reviewed.
