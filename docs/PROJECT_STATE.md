@@ -3,7 +3,7 @@
 **Last verified:** 2026-12-26  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 specification approved and frozen; v0.2 implementation queued  
+**Current stage:** DM-LANG-0.1 frozen; approved DM-LANG-0.2 compiler core implemented; final conformance hardening ongoing  
 **Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. Diagnostics hardening is merged. Conformance audit PRs #7–#13 are merged. The language spec, grammar, and conformance matrix are frozen. GitHub Actions run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks on Rust 1.101.0.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
@@ -187,7 +187,7 @@ The drafts make function declaration visibility, typed parameters/calls, i64/boo
 
 ## 14. DM-LANG-0.2 approved specification (2026-12-26)
 
-**Status:** Owner-approved and frozen. No v0.2 implementation is merged yet.
+**Status:** Owner-approved and frozen. The v0.2 syntax frontend, semantic analysis, typed-IR verifier, reference interpreter, and CLI version dispatch are merged.
 
 Normative documents:
 - `spec/V0.2_LANGUAGE_SPEC.md`
@@ -202,3 +202,16 @@ Deferred: loops, mutation, strings, user-defined types, collections, modules/imp
 ADR 0003 remains unchanged: Rust-hosted compiler, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
 
 **Next:** implement the interpreter-backed v0.2 vertical slice under issue #15. Preserve the frozen v0.1 corpus. Native code generation is out of scope.
+
+
+### v0.2 implementation progress
+
+Merged implementation PRs:
+- #16 — bounded lexer/parser and source-spanned AST.
+- #17 — function collection, name resolution, i64/bool type checking, typed IR, independent verifier.
+- #18 — verified reference interpreter, checked arithmetic, lazy conditional branches, direct calls, recursion, 256-frame DM4004 limit.
+- #19 — explicit `--language-version 0.1|0.2` CLI selection, preserving v0.1 as the default; v0.2 example and CI smoke tests.
+
+The PR CI runs passed. The latest v0.2 CLI PR run passed formatting, Clippy with warnings denied, 99 library tests, 7 CLI unit tests, 3 conformance integration tests, and CLI smoke tests for default v0.1 plus explicit v0.1/v0.2.
+
+The language is now end-to-end usable through the reference interpreter. Issue #15 remains open for the final normative conformance/resource-safety audit and any missing edge-case tests. Do not mark the milestone complete until that audit is green.
