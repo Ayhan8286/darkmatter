@@ -1,0 +1,173 @@
+# Darkmatter — Canonical AI Project Context
+
+> **Read this file before doing any work on Darkmatter.** Then read `AGENTS.md`, `docs/PROJECT_STATE.md`, and `docs/AI_HANDOFF.md`. Inspect the live repository before acting.
+
+**Canonical repository:** https://github.com/Ayhan8286/darkmatter  
+**Default branch:** `main`  
+**Project name:** Darkmatter  
+**Product definition:** An AI-native universal software ecosystem.  
+**Current stage:** Foundation and architecture definition.  
+**Context version:** 1.0  
+**Last reviewed:** 2026-12-26
+
+---
+
+## 1. Mission
+
+Build a coherent software ecosystem in which humans and AI agents can specify, build, verify, run, and evolve reliable software across multiple platforms—while preserving human control, security, performance, and understandable engineering.
+
+Darkmatter is **an ecosystem, not merely a programming language, compiler, AI coding assistant, or IDE**. The language and compiler are foundational parts of a larger system.
+
+## 2. Product vision
+
+The long-term ecosystem is expected to include:
+
+1. **Blueprint / project model:** structured, versioned project intent, requirements, constraints, modules, targets, dependencies, capabilities, and verification expectations.
+2. **Core language:** readable, precise, statically typed language with explicitly specified semantics.
+3. **Compiler:** frontend, semantic analysis, type/effect checking, intermediate representations, optimization, and target backends.
+4. **Runtime and SDK:** safe, well-defined platform capabilities and APIs.
+5. **Intelligence layer:** AI-agent orchestration, project understanding, planning, code changes, verification, and collaboration.
+6. **Studio and CLI:** human-led and agent-assisted development tools.
+7. **Package/build system:** dependency management, reproducible builds, integrity, signing, provenance, and supply-chain security.
+8. **Platform integrations:** staged support for web, mobile, desktop, backend, cloud, automation, systems, and AI/ML workloads.
+
+This is a long-term direction, not a claim that these components already exist.
+
+## 3. Strategic priorities
+
+The project's competitive priorities are:
+- AI-native development and safe agent usability from the foundations.
+- Broad platform reach through deliberate architecture and staged backends.
+- Performance, security, reliability, and developer experience.
+- Human oversight, inspectable changes, and explicit permissions.
+- Strong interoperability with mature existing ecosystems.
+
+## 4. Non-negotiable engineering principles
+
+- **No disposable foundations:** do not build a production compiler in a temporary language or stack with the intention of rewriting it.
+- **No casual technology switching:** major changes require evidence and a superseding ADR.
+- **Specification before implementation assumptions:** language semantics and subsystem contracts must be explicit.
+- **Evidence over hype:** use official documentation, reproducible experiments, tests, and benchmarks.
+- **Human control:** agents must be permissioned, auditable, and reviewable.
+- **Security by design:** treat inputs, packages, build scripts, plugins, and agent outputs as untrusted.
+- **Correctness is testable:** tests, conformance suites, fuzzing, static checks, and CI grow with the implementation.
+- **Interoperability first where sensible:** do not rebuild mature infrastructure without a clear reason.
+- **Honest status:** never claim implementation, compatibility, performance, safety, or verification without evidence.
+- **Small complete milestones:** keep the scope narrow without making the architecture disposable.
+
+## 5. Architecture model
+
+Intended conceptual flow:
+
+```text
+Human intent
+    ↓
+Structured project Blueprint
+    ↓
+Human + AI planning and implementation
+    ↓
+Darkmatter source + project graph
+    ↓
+Parsing, semantic checks, types, effects, capabilities
+    ↓
+Typed intermediate representation
+    ↓
+Verification, optimization, lowering
+    ↓
+Target backend / runtime
+    ↓
+Build artifact, deployment, observability, iteration
+```
+
+Logical layers and boundaries are described in `docs/ARCHITECTURE.md`.
+
+## 6. Technology decisions: current status
+
+**No core compiler implementation technology has been accepted yet.**
+
+Rust, C++, OCaml, LLVM, MLIR, WebAssembly, custom IRs, interpreters, and other approaches may be investigated. Mentioning a technology in a document does not mean it is selected.
+
+The choice must follow requirements and documented comparison. Use `docs/TECHNOLOGY_EVALUATION.md` and create an ADR for every foundational choice. The language's semantics must not be accidentally dictated by the first backend.
+
+Do not implement the production compiler in a throwaway stack. A bounded experiment is acceptable only if it answers a specific question and is explicitly labelled non-production.
+
+## 7. Language design status
+
+The language design is a draft. No stable syntax, grammar, type system, memory model, error model, concurrency model, or ABI has been finalized.
+
+Open design questions include:
+- Memory/resource model.
+- Mutability and ownership.
+- Static typing, inference, generics, interfaces/traits.
+- Effects and side effects.
+- Error handling.
+- Concurrency and cancellation.
+- Modules and packages.
+- Metaprogramming and compile-time execution.
+- Unsafe code and FFI.
+- Editions, compatibility, and ABI.
+
+See `spec/LANGUAGE_DESIGN.md`. Do not treat illustrative syntax as valid or stable.
+
+## 8. First milestone
+
+The v0.1 goal is a narrow but real end-to-end vertical slice using the selected long-term foundation:
+
+1. Minimal project manifest.
+2. Small specified language subset.
+3. Lexer and parser with source spans.
+4. Name resolution and static type checking.
+5. Documented typed IR with verifier.
+6. One initial execution target, selected by ADR.
+7. Minimal CLI.
+8. Useful diagnostics for invalid programs.
+9. Positive and negative tests in reproducible CI.
+
+Do not attempt all platforms, a complete IDE, a production package registry, or autonomous AI development in v0.1.
+
+## 9. Source-of-truth hierarchy
+
+When information conflicts, use this order:
+1. Current source code, tests, and actual CI/build results for implemented behavior.
+2. Accepted ADRs for architectural decisions.
+3. Current specifications for intended language behavior.
+4. `docs/PROJECT_STATE.md` and `docs/AI_HANDOFF.md` for current status and next steps.
+5. Roadmap and requirements for planned work.
+6. Draft architecture and design proposals.
+7. Old chat history, model memory, generated summaries, and assumptions.
+
+If two authoritative sources conflict, stop and reconcile the conflict explicitly. Do not silently pick whichever is convenient.
+
+## 10. Required operating procedure for every AI
+
+Before coding:
+- Read `AGENTS.md`, this file, `docs/PROJECT_STATE.md`, and `docs/AI_HANDOFF.md`.
+- Inspect repository tree, branch, recent commits, issues, tests, and actual implementation.
+- Confirm whether another agent has changed the project since the last handoff.
+- Select the next task based on the current state, not an old plan.
+- State acceptance criteria and implement carefully.
+
+Before finishing:
+- Run relevant checks and report exact results.
+- Update project state, handoff, roadmap, and ADRs as appropriate.
+- Include commit/PR/issue links.
+- Record what is not done and the exact next action.
+
+## 11. Owner communication
+
+The project owner wants Darkmatter built proactively and coherently, not trapped in endless planning. Explain technical choices in plain language, recommend a clear path, and do useful work when requirements are clear. Be honest about uncertainty and ask only for decisions that genuinely need owner input.
+
+## 12. Current canonical documents
+
+- `AGENTS.md` — mandatory working instructions for AI and human contributors.
+- `docs/PROJECT_STATE.md` — current verified project state.
+- `docs/AI_HANDOFF.md` — session-to-session handoff and next action.
+- `docs/SESSION_STARTER_PROMPT.md` — copy/paste prompt for a new AI chat/model.
+- `docs/ARCHITECTURE.md` — architecture overview.
+- `docs/REQUIREMENTS.md` — initial requirements baseline.
+- `docs/TECHNOLOGY_EVALUATION.md` — technology decision method.
+- `spec/LANGUAGE_DESIGN.md` — language principles and open questions.
+- `roadmap/V0.1.md` — milestone plan.
+- `decisions/` — accepted and proposed ADRs.
+
+**If this context file becomes stale, update it as part of the handoff. The live repository always wins over this snapshot.**
