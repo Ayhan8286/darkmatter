@@ -826,7 +826,15 @@ pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>
                 });
             }
             Ok(_) => {}
-            Err(error) => push_diagnostic(&mut diagnostics, error),
+            Err(error) => {
+                push_diagnostic(&mut diagnostics, error);
+                // A declaration still introduces its name even when its initializer is
+                // invalid. Reserve a placeholder slot so later references do not create
+                // misleading unresolved-name cascades. No IR is emitted if any error exists.
+                if !is_duplicate {
+                    names.insert(binding.name, bindings.len());
+                }
+            }
         }
     }
 
@@ -935,6 +943,17 @@ mod tests {
         assert_eq!(errors.len(), 2);
         assert!(errors.iter().any(|error| error.code == "DM3002"));
         assert!(errors.iter().any(|error| error.code == "DM3003"));
+    }
+
+    #[test]
+    fn invalid_initializer_does_not_cascade_into_unresolved_name_errors() {
+        let errors = compile_diagnostics(
+            "fn main() -> i64 { let broken = missing; let later = broken + 1; return 0; }",
+        )
+        .unwrap_err();
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].code, "DM3003");
+        assert!(errors[0].message.contains("missing"));
     }
 
     #[test]
