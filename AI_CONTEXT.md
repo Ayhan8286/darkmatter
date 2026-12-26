@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** Compiler and diagnostics milestones complete; DM-LANG-0.1 conformance audit active in issue #6. PRs #7–#9 merged; latest CI run #91 passed 58 compiler unit tests, 3 CLI unit tests, 3 integration tests, formatting, Clippy, and CLI smoke checks.  
+**Current stage:** DM-LANG-0.1 is frozen. Compiler, diagnostics, and conformance audit milestones are complete. PRs #7–#13 merged; CI run #116 passed 68 compiler unit tests, 3 CLI unit tests, 3 integration tests, formatting, Clippy, and CLI smoke checks.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-26
 
@@ -107,7 +107,7 @@ This is a narrow draft for implementation, not the complete future Darkmatter la
 
 ## 8. First milestone
 
-**Implementation status update:** The first Rust compiler vertical slice and diagnostics hardening are implemented and merged. The conformance audit has merged PRs #7–#9. Latest GitHub Actions run #91 passed formatting, Clippy, 58 compiler unit tests, 3 CLI source-location unit tests, 3 conformance integration tests, and CLI smoke checks on pinned Rust 1.101.0. Issue #6 remains active until every normative rule is audited and the specification is formally frozen: https://github.com/Ayhan8286/darkmatter/issues/6.
+**Implementation status update:** The first Rust compiler vertical slice and diagnostics hardening are implemented and merged. The DM-LANG-0.1 conformance audit is complete: PRs #7–#13 are merged, the language spec and grammar are frozen, and `spec/V0.1_CONFORMANCE_MATRIX.md` maps normative areas to tests. CI run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI source-location unit tests, 3 conformance integration tests, and CLI smoke checks on pinned Rust 1.101.0. Issue #6 is closed.
 
 The v0.1 implementation goal is a narrow but real end-to-end vertical slice using the accepted Rust foundation and the normative DM-LANG-0.1 subset:
 
