@@ -202,3 +202,12 @@ The initial design is expanded into review drafts:
 - spec/V0.2_GRAMMAR_DRAFT.ebnf.md
 
 These documents are not normative or frozen. They propose multi-function typed programs, i64/bool, comparisons, if/else value expressions, bounded recursion, and explicit language-version selection. Rust remains the compiler host under ADR 0003; the interpreter is the first execution target. v0.1 remains frozen and the default during transition. Owner review is required before implementation.
+
+
+## 10D. DM-LANG v0.2 approved and frozen (2026-12-26)
+
+The owner approved the complete v0.2 design. Normative frozen documents: `spec/V0.2_LANGUAGE_SPEC.md` and `spec/V0.2_GRAMMAR.ebnf.md`. Prior `*_DRAFT*` files are superseded pointers only.
+
+Approved scope: multiple functions, typed parameters/direct calls, i64/bool, comparisons/equality, typed conditional expressions, immutable locals, deterministic left-to-right evaluation, recursion bounded to 256 frames, explicit version selection (v0.1 remains default; v0.2 requires `--language-version 0.2`), and specified diagnostic codes/resource limits.
+
+Implementation is tracked in issue #15. No v0.2 implementation is complete yet. Preserve the v0.1 corpus and frozen semantics. Continue using Rust, Darkmatter-owned typed IR, independent verification, and the permanent reference interpreter under ADR 0003. No native backend or AI runtime belongs in this milestone.
