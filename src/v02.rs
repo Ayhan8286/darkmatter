@@ -1929,7 +1929,7 @@ mod semantic_tests {
         assert!(
             verify_typed(&wrong_signature)
                 .unwrap_err()
-                .contains("return type mismatch")
+                .contains("type tag mismatch")
         );
 
         let mut non_boolean_condition =
