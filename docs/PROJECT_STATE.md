@@ -174,3 +174,12 @@ Non-normative design documents have been added:
 **Status:** proposal only; no language implementation or normative v0.2 specification has been started. Frozen v0.1 source, semantics, tests, and CI remain unchanged. ADR 0003 remains accepted; no architecture decision was reversed.
 
 **Owner review needed:** approve or revise the proposed v0.2 feature boundary, deferred features, interpreter-first sequencing, and explicit language-version selection before the normative spec and implementation issue are created.
+## 13. DM-LANG v0.2 semantic and grammar drafts
+
+Added two explicitly non-normative drafts:
+- [Language semantics draft](../spec/V0.2_LANGUAGE_SPEC_DRAFT.md)
+- [EBNF grammar draft](../spec/V0.2_GRAMMAR_DRAFT.ebnf.md)
+
+The drafts make function declaration visibility, typed parameters/calls, i64/bool, comparison operators, value-producing if/else expressions, evaluation order, recursion, stack limit, typed IR/verifier invariants, and version selection reviewable. Proposed initial interpreter call-depth limit is 256 frames (DM4004 on exhaustion). Existing v0.1 invocation remains the default; v0.2 requires explicit selection. The drafts do not alter frozen v0.1.
+
+**Status:** awaiting owner review. They are not normative/frozen. Diagnostic-code allocation and resource limits still need finalization. No v0.2 implementation or implementation issue has started.
