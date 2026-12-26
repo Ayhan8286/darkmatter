@@ -64,130 +64,70 @@ struct Token {
     span: Span,
 }
 
-fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
+const MAX_SOURCE_BYTES: usize = 1_048_576;
+const MAX_TOKENS: usize = 65_536;
+const MAX_EXPRESSION_NESTING: usize = 128;
+
+fn lex(source: &str) -> (Vec<Token>, Vec<Diagnostic>) {
     let mut chars = source.char_indices().peekable();
     let mut tokens = Vec::new();
-
+    let mut diagnostics = Vec::new();
+    if source.len() > MAX_SOURCE_BYTES {
+        diagnostics.push(Diagnostic::new("DM1003", format!("source file exceeds the {} byte limit", MAX_SOURCE_BYTES), Some(Span { start: 0, end: 1 })));
+        return (tokens, diagnostics);
+    }
     while let Some((start, ch)) = chars.next() {
-        if matches!(ch, ' ' | '\t' | '\n' | '\r') {
-            continue;
-        }
-
+        if matches!(ch, ' ' | '\t' | '\n' | '\r') { continue; }
         if ch == '/' {
             if matches!(chars.peek(), Some((_, '/'))) {
                 chars.next();
                 while let Some((_, next)) = chars.peek().copied() {
-                    if matches!(next, '\n' | '\r') {
-                        break;
-                    }
+                    if matches!(next, '\n' | '\r') { break; }
                     chars.next();
                 }
                 continue;
             }
-            tokens.push(Token {
-                kind: TokenKind::Slash,
-                span: Span {
-                    start,
-                    end: start + 1,
-                },
-            });
-            continue;
-        }
-
-        if ch.is_ascii_alphabetic() || ch == '_' {
+            tokens.push(Token { kind: TokenKind::Slash, span: Span { start, end: start + 1 } });
+        } else if ch.is_ascii_alphabetic() || ch == '_' {
             let mut end = start + ch.len_utf8();
             while let Some((index, next)) = chars.peek().copied() {
-                if next.is_ascii_alphanumeric() || next == '_' {
-                    chars.next();
-                    end = index + next.len_utf8();
-                } else {
-                    break;
-                }
+                if next.is_ascii_alphanumeric() || next == '_' { chars.next(); end = index + next.len_utf8(); } else { break; }
             }
             let word = &source[start..end];
-            let kind = match word {
-                "fn" => TokenKind::Fn,
-                "let" => TokenKind::Let,
-                "return" => TokenKind::Return,
-                "i64" => TokenKind::I64,
-                _ => TokenKind::Identifier(word.to_owned()),
-            };
-            tokens.push(Token {
-                kind,
-                span: Span { start, end },
-            });
-            continue;
-        }
-
-        if ch.is_ascii_digit() {
+            let kind = match word { "fn" => TokenKind::Fn, "let" => TokenKind::Let, "return" => TokenKind::Return, "i64" => TokenKind::I64, _ => TokenKind::Identifier(word.to_owned()) };
+            tokens.push(Token { kind, span: Span { start, end } });
+        } else if ch.is_ascii_digit() {
             let mut end = start + 1;
             while let Some((index, next)) = chars.peek().copied() {
-                if next.is_ascii_digit() {
-                    chars.next();
-                    end = index + 1;
-                } else {
-                    break;
-                }
+                if next.is_ascii_digit() { chars.next(); end = index + 1; } else { break; }
             }
             let text = &source[start..end];
-            let value = text.parse::<i64>().map_err(|_| {
-                Diagnostic::new(
-                    "DM1002",
-                    format!("integer literal is outside the supported i64 literal range: {text}"),
-                    Some(Span { start, end }),
-                )
-            })?;
-            tokens.push(Token {
-                kind: TokenKind::Integer(value),
-                span: Span { start, end },
-            });
-            continue;
+            match text.parse::<i64>() {
+                Ok(value) => tokens.push(Token { kind: TokenKind::Integer(value), span: Span { start, end } }),
+                Err(_) => diagnostics.push(Diagnostic::new("DM1002", format!("integer literal is outside the supported i64 literal range: {text}"), Some(Span { start, end }))),
+            }
+        } else {
+            let (kind, end) = match ch {
+                '(' => (Some(TokenKind::LeftParen), start + 1), ')' => (Some(TokenKind::RightParen), start + 1),
+                '{' => (Some(TokenKind::LeftBrace), start + 1), '}' => (Some(TokenKind::RightBrace), start + 1),
+                ':' => (Some(TokenKind::Colon), start + 1), ';' => (Some(TokenKind::Semicolon), start + 1),
+                '+' => (Some(TokenKind::Plus), start + 1), '*' => (Some(TokenKind::Star), start + 1),
+                '%' => (Some(TokenKind::Percent), start + 1), '=' => (Some(TokenKind::Equal), start + 1),
+                '-' if matches!(chars.peek(), Some((_, '>'))) => { let (index, _) = chars.next().unwrap_or((start + 1, '>')); (Some(TokenKind::Arrow), index + 1) },
+                '-' => (Some(TokenKind::Minus), start + 1),
+                _ => (None, start + ch.len_utf8()),
+            };
+            if let Some(kind) = kind { tokens.push(Token { kind, span: Span { start, end } }); }
+            else { diagnostics.push(Diagnostic::new("DM1001", format!("invalid character {ch:?}"), Some(Span { start, end }))); }
         }
-
-        let (kind, end) = match ch {
-            '(' => (TokenKind::LeftParen, start + 1),
-            ')' => (TokenKind::RightParen, start + 1),
-            '{' => (TokenKind::LeftBrace, start + 1),
-            '}' => (TokenKind::RightBrace, start + 1),
-            ':' => (TokenKind::Colon, start + 1),
-            ';' => (TokenKind::Semicolon, start + 1),
-            '+' => (TokenKind::Plus, start + 1),
-            '*' => (TokenKind::Star, start + 1),
-            '%' => (TokenKind::Percent, start + 1),
-            '=' => (TokenKind::Equal, start + 1),
-            '-' => {
-                if matches!(chars.peek(), Some((_, '>'))) {
-                    let (index, _) = chars.next().expect("peeked arrow character");
-                    (TokenKind::Arrow, index + 1)
-                } else {
-                    (TokenKind::Minus, start + 1)
-                }
-            }
-            _ => {
-                return Err(Diagnostic::new(
-                    "DM1001",
-                    format!("invalid character {ch:?}"),
-                    Some(Span {
-                        start,
-                        end: start + ch.len_utf8(),
-                    }),
-                ));
-            }
-        };
-        tokens.push(Token {
-            kind,
-            span: Span { start, end },
-        });
+        if tokens.len() > MAX_TOKENS {
+            diagnostics.push(Diagnostic::new("DM1004", format!("source exceeds the {MAX_TOKENS} token limit"), Some(Span { start, end: source.len() })));
+            tokens.clear();
+            break;
+        }
     }
-
-    tokens.push(Token {
-        kind: TokenKind::Eof,
-        span: Span {
-            start: source.len(),
-            end: source.len(),
-        },
-    });
-    Ok(tokens)
+    tokens.push(Token { kind: TokenKind::Eof, span: Span { start: source.len(), end: source.len() } });
+    (tokens, diagnostics)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -428,8 +368,8 @@ impl Parser {
             }
             TokenKind::LeftParen => {
                 let open = self.advance();
-                if self.nesting >= 256 {
-                    return Err(self.error("expression nesting limit (256) exceeded"));
+                if self.nesting >= MAX_EXPRESSION_NESTING {
+                    return Err(self.error(format!("expression nesting limit ({MAX_EXPRESSION_NESTING}) exceeded")));
                 }
                 self.nesting += 1;
                 let parsed = self.parse_expression();
@@ -670,53 +610,46 @@ pub fn interpret(program: &TypedProgram) -> Result<i64, RuntimeError> {
     evaluate(&program.return_value, &locals)
 }
 
-pub fn compile(source: &str) -> Result<TypedProgram, Diagnostic> {
-    let tokens = lex(source)?;
-    let parsed = Parser::new(tokens).parse_program()?;
-
+pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>> {
+    let (tokens, lexical_diagnostics) = lex(source);
+    if !lexical_diagnostics.is_empty() { return Err(lexical_diagnostics); }
+    let parsed = Parser::new(tokens).parse_program().map_err(|error| vec![error])?;
+    let mut diagnostics = Vec::new();
     if parsed.function_name != "main" {
-        return Err(Diagnostic::new(
-            "DM3001",
-            "the only v0.1 function must be named 'main'",
-            Some(parsed.function_name_span),
-        ));
+        diagnostics.push(Diagnostic::new("DM3001", "the only v0.1 function must be named 'main'", Some(parsed.function_name_span)));
     }
-
     let mut names = HashMap::new();
     let mut bindings = Vec::with_capacity(parsed.bindings.len());
-
     for binding in parsed.bindings {
         if names.contains_key(&binding.name) {
-            return Err(Diagnostic::new(
-                "DM3002",
-                format!("duplicate local binding '{}'", binding.name),
-                Some(binding.name_span),
-            ));
+            diagnostics.push(Diagnostic::new("DM3002", format!("duplicate local binding '{}'", binding.name), Some(binding.name_span)));
+            continue;
         }
-        let value = resolve_expression(&binding.value, &names)?;
-        let slot = bindings.len();
-        names.insert(binding.name.clone(), slot);
-        bindings.push(TypedBinding {
-            slot,
-            name: binding.name,
-            value,
-            span: binding.span,
-        });
+        match resolve_expression(&binding.value, &names) {
+            Ok(value) => {
+                let slot = bindings.len();
+                names.insert(binding.name.clone(), slot);
+                bindings.push(TypedBinding { slot, name: binding.name, value, span: binding.span });
+            }
+            Err(error) => diagnostics.push(error),
+        }
     }
-
-    let return_value = resolve_expression(&parsed.return_value, &names)?;
-    let program = TypedProgram {
-        bindings,
-        return_value,
+    let return_value = match resolve_expression(&parsed.return_value, &names) {
+        Ok(value) => value,
+        Err(error) => { diagnostics.push(error); return Err(diagnostics); }
     };
-    verify(&program).map_err(|message| {
-        Diagnostic::new(
-            "DM5001",
-            format!("internal typed IR verification failed: {message}"),
-            None,
-        )
-    })?;
+    if !diagnostics.is_empty() { return Err(diagnostics); }
+    let program = TypedProgram { bindings, return_value };
+    verify(&program).map_err(|message| vec![Diagnostic::new("DM5001", format!("internal typed IR verification failed: {message}"), None)])?;
     Ok(program)
+}
+
+/// Compatibility API returning the first diagnostic.
+pub fn compile(source: &str) -> Result<TypedProgram, Diagnostic> {
+    compile_diagnostics(source).map_err(|mut diagnostics| {
+        if diagnostics.is_empty() { Diagnostic::new("DM5001", "compilation failed without a diagnostic", None) }
+        else { diagnostics.remove(0) }
+    })
 }
 
 #[cfg(test)]
