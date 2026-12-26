@@ -1737,6 +1737,26 @@ mod semantic_tests {
     }
 
     #[test]
+    fn reports_each_function_argument_type_mismatch_at_the_argument_span() {
+        let cases = [
+            (
+                "fn take(a: i64, b: bool) -> i64 { return a; } fn main() -> i64 { return take(true, false); }",
+                "true",
+            ),
+            (
+                "fn take(a: i64, b: bool) -> i64 { return a; } fn main() -> i64 { return take(1, 2); }",
+                "2",
+            ),
+        ];
+        for (source, expected_span) in cases {
+            let errors = compile(source).unwrap_err();
+            assert_eq!(errors[0].code, "DM3009");
+            let span = errors[0].span.expect("argument mismatch must have a source span");
+            assert_eq!(&source[span.start..span.end], expected_span);
+        }
+    }
+
+    #[test]
     fn reports_unknown_local_and_type_mismatches() {
         assert_eq!(
             run_compile("fn main() -> i64 { return absent; }").unwrap_err(),
@@ -1827,6 +1847,121 @@ mod semantic_tests {
             verify_typed(&too_many_functions)
                 .unwrap_err()
                 .contains("function count")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_parameter_and_local_resource_limit_violations() {
+        let mut too_many_parameters =
+            run_compile("fn main() -> i64 { return 42; }").unwrap();
+        let span = too_many_parameters.functions[0].span;
+        let mut helper = too_many_parameters.functions[0].clone();
+        helper.name = "helper".to_owned();
+        helper.parameters = (0..=MAX_PARAMETERS)
+            .map(|slot| TypedParameter {
+                name: format!("p{slot}"),
+                slot,
+                ty: Type::I64,
+                span,
+            })
+            .collect();
+        helper.local_types = vec![Type::I64; MAX_PARAMETERS + 1];
+        too_many_parameters.functions.push(helper);
+        assert!(
+            verify_typed(&too_many_parameters)
+                .unwrap_err()
+                .contains("parameter count")
+        );
+
+        let mut too_many_locals = run_compile("fn main() -> i64 { return 42; }").unwrap();
+        let mut helper = too_many_locals.functions[0].clone();
+        helper.name = "helper".to_owned();
+        helper.local_types = vec![Type::I64; MAX_LOCALS + 1];
+        too_many_locals.functions.push(helper);
+        assert!(
+            verify_typed(&too_many_locals)
+                .unwrap_err()
+                .contains("local count")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_malformed_call_targets_and_argument_types() {
+        let source =
+            "fn main() -> i64 { return identity(1); } fn identity(value: i64) -> i64 { return value; }";
+        let mut unknown_target = run_compile(source).unwrap();
+        if let TypedExprKind::Call { function_index, .. } =
+            &mut unknown_target.functions[0].return_value.kind
+        {
+            *function_index = usize::MAX;
+        } else {
+            panic!("expected the entry return expression to be a call");
+        }
+        assert!(
+            verify_typed(&unknown_target)
+                .unwrap_err()
+                .contains("unknown function index")
+        );
+
+        let mut wrong_argument_type = run_compile(source).unwrap();
+        if let TypedExprKind::Call { arguments, .. } =
+            &mut wrong_argument_type.functions[0].return_value.kind
+        {
+            arguments[0].kind = TypedExprKind::Bool(true);
+            arguments[0].ty = Type::Bool;
+        } else {
+            panic!("expected the entry return expression to be a call");
+        }
+        assert!(
+            verify_typed(&wrong_argument_type)
+                .unwrap_err()
+                .contains("argument type mismatch")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_malformed_function_signatures_and_conditional_branches() {
+        let mut wrong_signature = run_compile(
+            "fn main() -> i64 { return identity(1); } fn identity(value: i64) -> i64 { return value; }",
+        )
+        .unwrap();
+        wrong_signature.functions[1].return_type = Type::Bool;
+        assert!(
+            verify_typed(&wrong_signature)
+                .unwrap_err()
+                .contains("return type mismatch")
+        );
+
+        let mut non_boolean_condition =
+            run_compile("fn main() -> i64 { return if true { 1 } else { 0 }; }").unwrap();
+        if let TypedExprKind::If { condition, .. } =
+            &mut non_boolean_condition.functions[0].return_value.kind
+        {
+            condition.kind = TypedExprKind::I64(1);
+            condition.ty = Type::I64;
+        } else {
+            panic!("expected a conditional return expression");
+        }
+        assert!(
+            verify_typed(&non_boolean_condition)
+                .unwrap_err()
+                .contains("condition is not bool")
+        );
+
+        let mut mismatched_branches =
+            run_compile("fn main() -> i64 { return if true { 1 } else { 0 }; }").unwrap();
+        if let TypedExprKind::If { else_value, .. } =
+            &mut mismatched_branches.functions[0].return_value.kind
+        {
+            else_value.kind = TypedExprKind::Bool(false);
+            else_value.ty = Type::Bool;
+        } else {
+            panic!("expected a conditional return expression");
+        }
+        assert!(
+            verify_typed(&mismatched_branches)
+                .unwrap_err()
+                .contains("branches have different types")
         );
     }
 
@@ -2223,6 +2358,32 @@ mod interpreter_tests {
         assert_eq!(
             run("fn main() -> i64 { return if 3 <= 2 { 0 } else { 42 }; }"),
             Ok(42)
+        );
+    }
+
+    #[test]
+    fn evaluates_every_ordered_comparison_and_boolean_inequality() {
+        for (operator, expected) in [
+            ("<", 42),
+            ("<=", 42),
+            (">", 0),
+            (">=", 0),
+            ("==", 0),
+            ("!=", 42),
+        ] {
+            let source = format!(
+                "fn main() -> i64 {{ return if 1 {operator} 2 {{ 42 }} else {{ 0 }}; }}"
+            );
+            assert_eq!(run(&source), Ok(expected), "operator {operator}");
+        }
+
+        assert_eq!(
+            run("fn main() -> i64 { return if true != false { 42 } else { 0 }; }"),
+            Ok(42)
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return if true == false { 42 } else { 0 }; }"),
+            Ok(0)
         );
     }
 
