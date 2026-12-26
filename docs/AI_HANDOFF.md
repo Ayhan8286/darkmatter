@@ -1,9 +1,9 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-26  
-**Current stage:** Diagnostics hardening implementation in progress on PR #5  
-**Active task:** Harden diagnostics and parser error recovery  
-**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/4
+**Current stage:** Diagnostics hardening complete; DM-LANG-0.1 conformance audit next  
+**Active task:** Audit and freeze DM-LANG-0.1 against the compiler  
+**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
 
@@ -59,39 +59,38 @@ The initial implementation uses no third-party Rust dependencies and is a single
 
 ## 6. Latest verified CI
 
-GitHub Actions run #45:
-https://github.com/Ayhan8286/darkmatter/actions/runs/51923622866
+GitHub Actions run #87:
+https://github.com/Ayhan8286/darkmatter/actions/runs/51925792822
 
 On pinned Rust 1.101.0:
 - Formatting check passed.
 - Clippy with warnings denied passed.
-- 27 unit tests passed.
+- 40 unit tests passed.
 - 3 spec-conformance integration tests passed.
 - CLI smoke checks passed, including running `examples/hello.dm` and checking expected output `42`.
 
 Always inspect the latest CI run before making claims about the current tip.
 
-## 7. Immediate next task — issue #4
+## 7. Completed milestone — issue #4
 
-Improve compiler diagnostics and parser error recovery without changing DM-LANG-0.1 semantics.
+PR #5 was merged: https://github.com/Ayhan8286/darkmatter/pull/5
 
-1. Review diagnostic code consistency and source-span correctness.
-2. Design safe synchronization points for parser recovery.
-3. Consider changing compile API to return multiple diagnostics; document API impact.
-4. Avoid cascades of misleading follow-on errors.
-5. Ensure malformed/deeply nested input cannot panic, loop forever, or exhaust stack.
-6. Add tests for multiple independent errors, unexpected EOF, malformed tokens, Unicode spans, and resource limits.
-7. Run format, Clippy, tests, and CLI smoke checks in CI.
+- Added `compile_diagnostics` while preserving the original `compile` API.
+- Added multi-error lexer and semantic diagnostics, bounded parser recovery, CLI multi-error output, and resource limits.
+- Added a regression test preventing false unresolved-name cascades after an invalid initializer.
+- CI run #87 passed formatting, Clippy, 40 unit tests, 3 conformance integration tests, and CLI smoke checks.
+- Issue #4 is closed.
 
-## 8. Current diagnostics hardening branch
+## 8. Immediate next task — issue #6
 
-- Branch: `compiler/diagnostic-recovery`
-- PR: https://github.com/Ayhan8286/darkmatter/pull/5
-- New API: `compile_diagnostics` returns a vector of diagnostics; existing `compile` remains source-compatible and returns the first diagnostic.
-- Lexer aggregation, statement-level `let` recovery, semantic aggregation, CLI multi-error output, and resource limits have been implemented in the branch.
-- Resource limits currently encoded in implementation: 1 MiB source, 65,536 tokens, 128 nested parentheses, 512 expression nodes, and 64 diagnostics plus one suppression notice.
-- Added tests for multiple lexical, syntax, and semantic errors, unexpected EOF without cascading diagnostics, duplicate-plus-unresolved diagnostics in one binding, UTF-8 spans, a diagnostic cap, and resource limits. The branch contains 40 unit tests and the existing 3 integration tests; execution is pending.
-- **CI is pending/unobserved.** No Rust compiler is installed in the working environment, and the GitHub connector currently returns no workflow runs or commit statuses for the PR head. Do not claim the branch compiles or tests pass until a GitHub Actions run confirms it.
+Audit and freeze DM-LANG-0.1 against the compiler: https://github.com/Ayhan8286/darkmatter/issues/6
+
+- Check every normative rule against actual implementation behavior.
+- Add boundary tests for i64 literals, overflow, division/remainder, precedence, comments, whitespace, and spans.
+- Resolve any spec/implementation mismatches explicitly.
+- Freeze the v0.1 subset only after CI passes.
+
+Do not add new language features or begin backend implementation during this audit.
 
 ## 9. Open decisions intentionally deferred
 
