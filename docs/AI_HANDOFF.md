@@ -1,82 +1,120 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-26  
-**Current stage:** Foundation and architecture definition  
-**Active task:** Compiler foundation evaluation  
-**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/1
+**Current stage:** Language specification complete for v0.1 draft; compiler implementation next  
+**Active task:** Implement the Rust compiler vertical slice against DM-LANG-0.1
 
-This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Update it at the end of every substantial session.
+This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
 
 ## 1. Read first
 
-A new assistant must read, in order:
 1. `AI_CONTEXT.md`
 2. `AGENTS.md`
-3. This file
-4. `docs/PROJECT_STATE.md`
-5. Relevant ADRs, architecture, requirements, language design, and roadmap
+3. `docs/PROJECT_STATE.md`
+4. This handoff
+5. `decisions/0003-rust-compiler-core-and-semantic-ir.md`
+6. `spec/V0.1_LANGUAGE_SPEC.md`
+7. `docs/COMPILER_BLUEPRINT.md`
+8. Relevant roadmap and issues
 
-Then inspect the live repository, current branch, latest commits, issues, and implementation. Do not rely only on this handoff.
+Then inspect the current branch, latest commits, source tree, issues, tests, and CI. Do not rely on this file alone.
 
 ## 2. Project in one paragraph
 
-Darkmatter is an AI-native universal software ecosystem intended to combine a precisely specified language, compiler, runtime/SDK, project Blueprint, AI-agent collaboration layer, developer tooling, package/build system, and staged multi-platform support. Its priorities are AI-native development, universal platform reach, performance, security, reliability, and human control. The project is currently in its documentation/foundation phase; no compiler or runtime has been implemented.
+Darkmatter is an AI-native universal software ecosystem intended to combine a precisely specified language, compiler, runtime/SDK, project Blueprint, AI-agent collaboration layer, developer tooling, package/build system, and staged multi-platform support. Its priorities are AI-native development, broad platform reach, performance, security, reliability, and human control. The current work is the first real compiler implementation.
 
-## 3. Non-negotiable constraints
+## 3. Accepted compiler architecture
 
-- Do not reduce Darkmatter to only a programming language or AI coding assistant.
-- Do not start production implementation on an unselected or throwaway stack.
-- Do not casually switch technologies or rewrite foundations.
-- Do not treat proposals or examples as accepted design.
-- Do not invent implementation status, tests, benchmarks, security guarantees, or supported targets.
-- Significant choices require ADRs.
-- Keep the first milestone small but end-to-end and architecturally durable.
-- Keep the owner informed in clear language and make practical progress.
+ADR 0003 accepts:
+- Rust for compiler and core developer tooling.
+- Darkmatter-owned typed semantic IR.
+- Permanent reference interpreter over verified IR.
+- Backend-neutral code-generation boundary.
+- LLVM as leading native backend candidate, not yet integrated or version-pinned.
+- MLIR deferred until concrete needs justify its complexity.
 
-## 4. Current verified state
+Do not casually change these decisions. Any reversal requires new evidence and a superseding ADR.
 
-- GitHub repository: https://github.com/Ayhan8286/darkmatter
-- Default branch: `main`
-- Product vision, architecture draft, initial requirements, technology evaluation process, and language design principles are documented.
-- Two accepted ADRs record the ecosystem direction and evidence-based technology policy.
-- Contribution and initial security policies exist.
-- AI continuity files exist at repository root and under `docs/`.
-- GitHub issue #1 tracks compiler foundation evaluation.
-- No production source code, compiler, runtime, CLI, or CI tests exist yet.
-- License remains undecided.
+## 4. Normative v0.1 language specification
 
-## 5. Active task: compiler foundation
+Read `spec/V0.1_LANGUAGE_SPEC.md` (DM-LANG-0.1) and `spec/V0.1_GRAMMAR.ebnf.md`.
 
-Read:
-- `docs/REQUIREMENTS.md`
-- `docs/TECHNOLOGY_EVALUATION.md`
-- `docs/ARCHITECTURE.md`
-- `spec/LANGUAGE_DESIGN.md`
-- Issue #1
+The subset contains:
+- Exactly one `fn main() -> i64`.
+- One source file, UTF-8.
+- ASCII identifiers, decimal i64 literals, and `//` line comments.
+- Immutable `let` local bindings, inferred as i64.
+- Integer literals, names, parentheses, unary minus, `+`, `-`, `*`, `/`, `%`.
+- Left-associative arithmetic with specified precedence.
+- Sequential local visibility; no shadowing.
+- Checked i64 arithmetic; overflow and division/remainder by zero are runtime errors.
+- Truncation-toward-zero division and remainder sign rules.
+- Structured diagnostics and UTF-8 byte source spans.
 
-The task is not simply "choose Rust" or "use LLVM". Compare credible alternatives against requirements. Determine which components should be custom and which should use mature infrastructure. Keep source-language semantics independent of backend details. Publish evidence and an ADR before production implementation depends on the decision.
+Do not add parameters, multiple functions, booleans, strings, mutation, loops, conditionals, generics, async, concurrency, heap model, or FFI in the first slice. These are outside v0.1.
 
-## 6. Session completion checklist
+## 5. Actual implementation status
+
+At last inspection:
+- Architecture, ADRs, requirements, compiler blueprint, and language specification are committed.
+- No Rust workspace or compiler source exists.
+- No lexer/parser/semantic checker/IR/interpreter/CLI exists.
+- No automated tests or CI workflow exists.
+- The assistant container has no `rustc` or `cargo`; therefore it cannot claim local Rust builds or tests. Use Rust-enabled CI or a developer environment and report actual results.
+
+## 6. Next exact implementation plan
+
+Build a small Rust workspace or single crate with clear modules. Do not split into many crates prematurely.
+
+Suggested internal modules:
+- `source`: source files, byte spans, line/column mapping.
+- `diagnostic`: stable diagnostic codes, phase, severity, message, span.
+- `lexer`: tokenization and lexical errors.
+- `parser`: AST and syntax errors.
+- `semantic`: entry-point validation, sequential binding resolution, duplicate/unresolved names.
+- `ir`: typed IR and independent verifier.
+- `interpreter`: checked i64 operations and runtime failures.
+- `main`: minimal CLI for checking and running one source file.
+
+Recommended implementation sequence:
+1. Add `Cargo.toml`, toolchain pin, `src/main.rs`, and module skeleton.
+2. Implement source spans and diagnostics.
+3. Implement lexer and lexer tests.
+4. Implement parser/AST and grammar tests.
+5. Implement semantic validation and name resolution.
+6. Lower to typed IR and implement verifier.
+7. Implement reference interpreter with checked arithmetic.
+8. Add CLI and end-to-end conformance tests.
+9. Add CI using stable Rust, formatting, Clippy, and tests.
+
+Keep all semantics aligned with DM-LANG-0.1. If a rule is ambiguous, amend the spec first and add a conformance case.
+
+## 7. Open decisions intentionally deferred
+
+- LLVM binding/version and native backend.
+- WebAssembly backend and runtime.
+- Memory/ownership/GC model.
+- General error/effect model.
+- Concurrency and async semantics.
+- Multiple modules, packages, and dependency model.
+- License.
+
+Do not expand the first compiler slice to solve these.
+
+## 8. Session completion checklist
 
 At the end of meaningful work:
-- [ ] State exactly what changed.
-- [ ] Record exact commit, PR, issue, and branch references.
-- [ ] Record tests/checks run and their actual results.
-- [ ] Update `docs/PROJECT_STATE.md`.
-- [ ] Update this handoff with the current active task and next action.
-- [ ] Update roadmap checkboxes only for completed, verified work.
-- [ ] Add ADRs for accepted architectural decisions.
-- [ ] Update `AI_CONTEXT.md` if project direction or important decisions change.
-- [ ] Explicitly list unresolved questions and blockers.
-- [ ] Do not mark unimplemented features as complete.
+- State exactly what changed.
+- Record commits, PRs, issues, branch, and files.
+- Record commands and actual test/build outputs.
+- Update `docs/PROJECT_STATE.md`.
+- Update this handoff and roadmap.
+- Update `AI_CONTEXT.md` when accepted decisions or project direction change.
+- List unresolved questions and blockers.
+- State the exact next action.
+- Never claim an unrun test passed.
 
-## 7. Current next action
-
-Continue issue #1: perform the technology evaluation for the production compiler foundation. Research credible options, compare them against the project requirements, and produce an evidence-backed recommendation. Do not start a production compiler until the foundational choices are accepted and recorded.
-
-## 8. Handoff template for future sessions
-
-Append a new dated section using this structure:
+## 9. Handoff template
 
 ### YYYY-MM-DD — Session summary
 - **Agent/model:** [name if known]
@@ -84,18 +122,8 @@ Append a new dated section using this structure:
 - **Commits/PRs:** [links]
 - **Completed:** [verified work]
 - **Tests/checks:** [commands and actual outcomes]
-- **Decisions:** [ADR links, or "none"]
+- **Decisions:** [ADR links, or none]
 - **Open questions:** [unresolved items]
-- **Blockers:** [blockers, or "none"]
+- **Blockers:** [blockers, or none]
 - **Current status:** [what is actually working]
 - **Next exact action:** [one concrete next step]
-
-The next assistant should be able to continue from the final "Next exact action" after checking the live repository.
-
-## 9. Update — 2026-12-26 compiler foundation
-
-**Accepted decision:** ADR 0003 selects Rust for compiler/core tooling, a Darkmatter-owned typed semantic IR, and a permanent reference interpreter for verified IR. Code generation stays behind backend interfaces. LLVM is the leading native-backend candidate but is not integrated or version-pinned. MLIR is deferred until justified by concrete requirements.
-
-Read decisions/0003-rust-compiler-core-and-semantic-ir.md, docs/TECHNOLOGY_DECISION_BRIEF.md, and docs/COMPILER_BLUEPRINT.md.
-
-**Important:** No production compiler source code exists yet. The next exact task is to define the smallest coherent language subset and its precise semantics (including integer behavior and diagnostics), then create the Rust workspace and implement lexer → parser → semantic checks → typed IR → verifier → reference interpreter. Keep every step tested and update this handoff.
