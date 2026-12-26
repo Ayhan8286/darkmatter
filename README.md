@@ -71,3 +71,7 @@ See [the v0.1 roadmap](roadmap/V0.1.md), [architecture overview](docs/ARCHITECTU
 This project is currently founder-led. Before implementing a major subsystem, write down its purpose, interfaces, invariants, risks, and validation strategy. Do not silently change a settled interface or technology choice.
 
 No license has been selected yet. Until a license is added, standard copyright restrictions apply; public visibility does not grant permission to reuse the code.
+
+## Compiler foundation
+
+The compiler core is planned in Rust, with a Darkmatter-owned typed IR and a permanent reference interpreter. Native code generation remains a separate backend decision; LLVM is the leading candidate, while MLIR is deferred until justified by concrete requirements. See the technology decision brief, compiler blueprint, and ADR 0003.
