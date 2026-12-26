@@ -1351,4 +1351,69 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn expresses_minimum_i64_through_checked_arithmetic() {
+        let source = "fn main() -> i64 { return -9223372036854775807 - 1; }";
+        assert_eq!(run(source), Ok(i64::MIN));
+    }
+
+    #[test]
+    fn negating_minimum_i64_is_a_runtime_overflow() {
+        let source =
+            "fn main() -> i64 { return -(-9223372036854775807 - 1); }";
+        assert_eq!(run(source), Err("DM4001".to_owned()));
+    }
+
+    #[test]
+    fn minimum_i64_divided_by_negative_one_overflows() {
+        let source = "fn main() -> i64 { return (-9223372036854775807 - 1) / -1; }";
+        assert_eq!(run(source), Err("DM4001".to_owned()));
+    }
+
+    #[test]
+    fn minimum_i64_remainder_negative_one_overflows() {
+        let source = "fn main() -> i64 { return (-9223372036854775807 - 1) % -1; }";
+        assert_eq!(run(source), Err("DM4001".to_owned()));
+    }
+
+    #[test]
+    fn additive_and_multiplicative_operators_are_left_associative() {
+        assert_eq!(run("fn main() -> i64 { return 20 - 5 - 3; }"), Ok(12));
+        assert_eq!(run("fn main() -> i64 { return 24 / 4 / 2; }"), Ok(3));
+        assert_eq!(run("fn main() -> i64 { return 20 % 6 % 4; }"), Ok(2));
+    }
+
+    #[test]
+    fn parenthesized_unary_negation_is_valid_but_chained_prefix_is_not() {
+        assert_eq!(run("fn main() -> i64 { return -(-1); }"), Ok(1));
+        assert_eq!(
+            compile("fn main() -> i64 { return --1; }")
+                .unwrap_err()
+                .code,
+            "DM2001"
+        );
+    }
+
+    #[test]
+    fn non_ascii_outside_comments_has_exact_utf8_byte_span() {
+        let source = "fn main() -> i64 { return é; }";
+        let error = compile(source).unwrap_err();
+        let start = source.find('é').unwrap();
+        assert_eq!(error.code, "DM1001");
+        assert_eq!(
+            error.span,
+            Some(Span {
+                start,
+                end: start + 'é'.len_utf8(),
+            })
+        );
+    }
+
+    #[test]
+    fn comments_end_at_crlf_and_eof_without_consuming_next_line() {
+        let source = "// start 🛰\r\nfn main() -> i64 { // inline\r\n return 42; } // eof";
+        assert_eq!(run(source), Ok(42));
+    }
+
 }
