@@ -318,7 +318,9 @@ impl Parser {
 
     fn record_expression_node(&mut self) -> Result<(), Diagnostic> {
         if self.expression_nodes >= MAX_EXPRESSION_NODES {
-            return Err(self.error(format!("expression node limit ({MAX_EXPRESSION_NODES}) exceeded")));
+            return Err(self.error(format!(
+                "expression node limit ({MAX_EXPRESSION_NODES}) exceeded"
+            )));
         }
         self.expression_nodes += 1;
         Ok(())
@@ -346,7 +348,10 @@ impl Parser {
         loop {
             match self.current().kind {
                 TokenKind::Semicolon => { self.advance(); break; }
-                TokenKind::Let | TokenKind::Return | TokenKind::RightBrace | TokenKind::Eof => break,
+                TokenKind::Let
+                | TokenKind::Return
+                | TokenKind::RightBrace
+                | TokenKind::Eof => break,
                 _ => { self.advance(); }
             }
         }
@@ -373,7 +378,11 @@ impl Parser {
         }
 
         if matches!(self.current().kind, TokenKind::RightBrace) {
-            return Err(Diagnostic::new("DM2002", "function body must end with a return statement", Some(self.current().span)));
+            return Err(Diagnostic::new(
+                "DM2002",
+                "function body must end with a return statement",
+                Some(self.current().span),
+            ));
         }
 
         self.expect(TokenKind::Return, "'return'")?;
@@ -497,7 +506,9 @@ impl Parser {
             TokenKind::LeftParen => {
                 let open = self.advance();
                 if self.nesting >= MAX_EXPRESSION_NESTING {
-                    return Err(self.error(format!("expression nesting limit ({MAX_EXPRESSION_NESTING}) exceeded")));
+                    return Err(self.error(format!(
+                        "expression nesting limit ({MAX_EXPRESSION_NESTING}) exceeded"
+                    )));
                 }
                 self.nesting += 1;
                 let parsed = self.parse_expression();
@@ -829,7 +840,9 @@ pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>
 /// Compatibility API returning the first diagnostic.
 pub fn compile(source: &str) -> Result<TypedProgram, Diagnostic> {
     compile_diagnostics(source).map_err(|mut diagnostics| {
-        if diagnostics.is_empty() { Diagnostic::new("DM5001", "compilation failed without a diagnostic", None) }
+        if diagnostics.is_empty() {
+            Diagnostic::new("DM5001", "compilation failed without a diagnostic", None)
+        }
         else { diagnostics.remove(0) }
     })
 }
@@ -888,7 +901,10 @@ mod tests {
 
     #[test]
     fn reports_multiple_independent_semantic_errors() {
-        let errors = compile_diagnostics("fn main() -> i64 { let first = missing; let second = absent; return 0; }").unwrap_err();
+        let errors = compile_diagnostics(
+            "fn main() -> i64 { let first = missing; let second = absent; return 0; }",
+        )
+        .unwrap_err();
         assert_eq!(errors.len(), 2);
         assert!(errors.iter().all(|error| error.code == "DM3003"));
     }
@@ -925,7 +941,11 @@ mod tests {
     #[test]
     fn rejects_excessive_parenthesis_nesting_at_configured_limit() {
         let depth = MAX_EXPRESSION_NESTING + 1;
-        let source = format!("fn main() -> i64 {{ return {}1{}; }}", "(".repeat(depth), ")".repeat(depth));
+        let source = format!(
+            "fn main() -> i64 {{ return {}1{}; }}",
+            "(".repeat(depth),
+            ")".repeat(depth)
+        );
         let errors = compile_diagnostics(&source).unwrap_err();
         assert_eq!(errors[0].code, "DM2001");
         assert!(errors[0].message.contains("nesting limit"));
