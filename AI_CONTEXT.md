@@ -171,3 +171,11 @@ The project owner wants Darkmatter built proactively and coherently, not trapped
 - `decisions/` — accepted and proposed ADRs.
 
 **If this context file becomes stale, update it as part of the handoff. The live repository always wins over this snapshot.**
+
+## 11. Accepted compiler foundation (ADR 0003)
+
+The compiler and core developer tooling use Rust. Darkmatter owns a typed semantic IR. A permanent reference interpreter executes verified IR and serves as the semantic oracle for future backends. Code generation is isolated behind backend interfaces. LLVM is the leading native-backend candidate, but no LLVM binding/version has been selected. MLIR is deferred until concrete tensor/dataflow or heterogeneous-compute requirements justify it.
+
+Authoritative documents: decisions/0003-rust-compiler-core-and-semantic-ir.md, docs/TECHNOLOGY_DECISION_BRIEF.md, and docs/COMPILER_BLUEPRINT.md.
+
+These decisions do not finalize source grammar, type system, memory/resource model, concurrency model, ABI, or target support.
