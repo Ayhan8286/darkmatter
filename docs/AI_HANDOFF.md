@@ -276,3 +276,17 @@ Do not weaken the frozen spec to fit implementation behaviour. If a requirement 
 - Preserve frozen v0.1 and ADR 0003.
 - Keep issue #15 open until every matrix gap is tested or explicitly resolved by owner-approved spec clarification.
 - No native backend or deferred language features in this milestone.
+
+
+## 16. 2026-12-26 — v0.2 lexical/runtime/resource test gaps closed
+
+- PR #24 merged: https://github.com/Ayhan8286/darkmatter/pull/24 (merge commit `35d8a484fabed596d2892e3836e226ec538ac8db`).
+- CI run #200 passed formatting, Clippy with warnings denied, 113 library tests, 7 CLI tests, 3 integration tests, and CLI smoke checks: https://github.com/Ayhan8286/darkmatter/actions/runs/51946777706.
+- Added v0.2-specific UTF-8 byte-span, CRLF, tab, Unicode-comment, and lexical diagnostic cap tests (64 + DM9001).
+- Added min-i64 / -1 and % -1, subtraction/multiplication overflow, signed quotient/remainder, exact 256-frame success/failure boundary, and independent verifier total-expression-node limit tests.
+- Updated `spec/V0.2_CONFORMANCE_MATRIX.md`.
+
+### Next exact action
+The largest remaining gap is diagnostic accumulation: v0.2 lexer caps lexical errors, but `parse()` currently wraps a single parser error and `type_check()` returns the first semantic error. Inspect the v0.1 diagnostic recovery architecture and implement bounded v0.2 parser/semantic recovery that honours the frozen 64 + DM9001 contract without cascade diagnostics. Add exact count, suppression, phase, code, and span tests. Keep this work focused; preserve the existing typed IR/verifier boundary and v0.1 behaviour.
+
+Other remaining gaps: malformed parser-input/source-span cases, malformed typed-IR call arity/duplicate function/entry/slot invariants, and final full matrix review. Issue #15 remains open.
