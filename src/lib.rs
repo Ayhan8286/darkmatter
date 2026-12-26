@@ -67,6 +67,7 @@ struct Token {
 const MAX_SOURCE_BYTES: usize = 1_048_576;
 const MAX_TOKENS: usize = 65_536;
 const MAX_EXPRESSION_NESTING: usize = 128;
+const MAX_EXPRESSION_NODES: usize = 512;
 
 fn lex(source: &str) -> (Vec<Token>, Vec<Diagnostic>) {
     let mut chars = source.char_indices().peekable();
@@ -181,6 +182,7 @@ struct Parser {
     tokens: Vec<Token>,
     position: usize,
     nesting: usize,
+    expression_nodes: usize,
     diagnostics: Vec<Diagnostic>,
 }
 
@@ -190,6 +192,7 @@ impl Parser {
             tokens,
             position: 0,
             nesting: 0,
+            expression_nodes: 0,
             diagnostics: Vec::new(),
         }
     }
@@ -210,6 +213,14 @@ impl Parser {
         Diagnostic::new("DM2001", message, Some(self.current().span))
     }
 
+    fn record_expression_node(&mut self) -> Result<(), Diagnostic> {
+        if self.expression_nodes >= MAX_EXPRESSION_NODES {
+            return Err(self.error(format!("expression node limit ({MAX_EXPRESSION_NODES}) exceeded")));
+        }
+        self.expression_nodes += 1;
+        Ok(())
+    }
+
     fn expect(&mut self, expected: TokenKind, description: &str) -> Result<Token, Diagnostic> {
         if std::mem::discriminant(&self.current().kind) == std::mem::discriminant(&expected) {
             Ok(self.advance())
@@ -221,6 +232,7 @@ impl Parser {
     fn identifier(&mut self) -> Result<(String, Span), Diagnostic> {
         match self.current().kind.clone() {
             TokenKind::Identifier(name) => {
+                self.record_expression_node()?;
                 let token = self.advance();
                 Ok((name, token.span))
             }
@@ -302,6 +314,7 @@ impl Parser {
                 TokenKind::Minus => BinaryOp::Subtract,
                 _ => break,
             };
+            self.record_expression_node()?;
             let operator_span = self.advance().span;
             let right = self.parse_multiplicative()?;
             let span = expression.span.join(right.span);
@@ -327,6 +340,7 @@ impl Parser {
                 TokenKind::Percent => BinaryOp::Remainder,
                 _ => break,
             };
+            self.record_expression_node()?;
             let operator_span = self.advance().span;
             let right = self.parse_unary()?;
             let span = expression.span.join(right.span);
@@ -345,6 +359,7 @@ impl Parser {
 
     fn parse_unary(&mut self) -> Result<Expr, Diagnostic> {
         if matches!(self.current().kind, TokenKind::Minus) {
+            self.record_expression_node()?;
             let operator = self.advance();
             let value = self.parse_primary()?;
             let span = operator.span.join(value.span);
@@ -362,6 +377,7 @@ impl Parser {
     fn parse_primary(&mut self) -> Result<Expr, Diagnostic> {
         match self.current().kind.clone() {
             TokenKind::Integer(value) => {
+                self.record_expression_node()?;
                 let token = self.advance();
                 Ok(Expr {
                     kind: ExprKind::Integer(value),
