@@ -10,7 +10,10 @@ pub struct Span {
 
 impl Span {
     fn join(self, other: Span) -> Span {
-        Span { start: self.start, end: other.end }
+        Span {
+            start: self.start,
+            end: other.end,
+        }
     }
 }
 
@@ -23,7 +26,11 @@ pub struct Diagnostic {
 
 impl Diagnostic {
     fn new(code: &'static str, message: impl Into<String>, span: Option<Span>) -> Self {
-        Self { code, message: message.into(), span }
+        Self {
+            code,
+            message: message.into(),
+            span,
+        }
     }
 }
 
@@ -77,7 +84,13 @@ fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
                 }
                 continue;
             }
-            tokens.push(Token { kind: TokenKind::Slash, span: Span { start, end: start + 1 } });
+            tokens.push(Token {
+                kind: TokenKind::Slash,
+                span: Span {
+                    start,
+                    end: start + 1,
+                },
+            });
             continue;
         }
 
@@ -99,7 +112,10 @@ fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
                 "i64" => TokenKind::I64,
                 _ => TokenKind::Identifier(word.to_owned()),
             };
-            tokens.push(Token { kind, span: Span { start, end } });
+            tokens.push(Token {
+                kind,
+                span: Span { start, end },
+            });
             continue;
         }
 
@@ -121,7 +137,10 @@ fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
                     Some(Span { start, end }),
                 )
             })?;
-            tokens.push(Token { kind: TokenKind::Integer(value), span: Span { start, end } });
+            tokens.push(Token {
+                kind: TokenKind::Integer(value),
+                span: Span { start, end },
+            });
             continue;
         }
 
@@ -148,16 +167,25 @@ fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
                 return Err(Diagnostic::new(
                     "DM1001",
                     format!("invalid character {ch:?}"),
-                    Some(Span { start, end: start + ch.len_utf8() }),
+                    Some(Span {
+                        start,
+                        end: start + ch.len_utf8(),
+                    }),
                 ));
             }
         };
-        tokens.push(Token { kind, span: Span { start, end } });
+        tokens.push(Token {
+            kind,
+            span: Span { start, end },
+        });
     }
 
     tokens.push(Token {
         kind: TokenKind::Eof,
-        span: Span { start: source.len(), end: source.len() },
+        span: Span {
+            start: source.len(),
+            end: source.len(),
+        },
     });
     Ok(tokens)
 }
@@ -175,7 +203,10 @@ enum BinaryOp {
 enum ExprKind {
     Integer(i64),
     Name(String),
-    Negate { value: Box<Expr>, operator_span: Span },
+    Negate {
+        value: Box<Expr>,
+        operator_span: Span,
+    },
     Binary {
         op: BinaryOp,
         left: Box<Expr>,
@@ -214,7 +245,11 @@ struct Parser {
 
 impl Parser {
     fn new(tokens: Vec<Token>) -> Self {
-        Self { tokens, position: 0, nesting: 0 }
+        Self {
+            tokens,
+            position: 0,
+            nesting: 0,
+        }
     }
 
     fn current(&self) -> &Token {
@@ -255,7 +290,10 @@ impl Parser {
         self.expect(TokenKind::Fn, "'fn'")?;
         let (function_name, function_name_span) = self.identifier()?;
         self.expect(TokenKind::LeftParen, "'('")?;
-        self.expect(TokenKind::RightParen, "')' (v0.1 functions take no parameters)")?;
+        self.expect(
+            TokenKind::RightParen,
+            "')' (v0.1 functions take no parameters)",
+        )?;
         self.expect(TokenKind::Arrow, "'->'")?;
         self.expect(TokenKind::I64, "'i64' return type")?;
         self.expect(TokenKind::LeftBrace, "'{'")?;
@@ -279,7 +317,12 @@ impl Parser {
         self.expect(TokenKind::RightBrace, "'}' after return statement")?;
         self.expect(TokenKind::Eof, "end of file")?;
 
-        Ok(ParsedProgram { function_name, function_name_span, bindings, return_value })
+        Ok(ParsedProgram {
+            function_name,
+            function_name_span,
+            bindings,
+            return_value,
+        })
     }
 
     fn parse_let(&mut self) -> Result<LetBinding, Diagnostic> {
@@ -287,8 +330,15 @@ impl Parser {
         let (name, name_span) = self.identifier()?;
         self.expect(TokenKind::Equal, "'='")?;
         let value = self.parse_expression()?;
-        let end = self.expect(TokenKind::Semicolon, "';' after let binding")?.span;
-        Ok(LetBinding { name, name_span, value, span: start.join(end) })
+        let end = self
+            .expect(TokenKind::Semicolon, "';' after let binding")?
+            .span;
+        Ok(LetBinding {
+            name,
+            name_span,
+            value,
+            span: start.join(end),
+        })
     }
 
     fn parse_expression(&mut self) -> Result<Expr, Diagnostic> {
@@ -350,7 +400,10 @@ impl Parser {
             let value = self.parse_primary()?;
             let span = operator.span.join(value.span);
             return Ok(Expr {
-                kind: ExprKind::Negate { value: Box::new(value), operator_span: operator.span },
+                kind: ExprKind::Negate {
+                    value: Box::new(value),
+                    operator_span: operator.span,
+                },
                 span,
             });
         }
@@ -361,11 +414,17 @@ impl Parser {
         match self.current().kind.clone() {
             TokenKind::Integer(value) => {
                 let token = self.advance();
-                Ok(Expr { kind: ExprKind::Integer(value), span: token.span })
+                Ok(Expr {
+                    kind: ExprKind::Integer(value),
+                    span: token.span,
+                })
             }
             TokenKind::Identifier(name) => {
                 let token = self.advance();
-                Ok(Expr { kind: ExprKind::Name(name), span: token.span })
+                Ok(Expr {
+                    kind: ExprKind::Name(name),
+                    span: token.span,
+                })
             }
             TokenKind::LeftParen => {
                 let open = self.advance();
@@ -394,7 +453,10 @@ pub enum Type {
 pub enum TypedExprKind {
     Constant(i64),
     Local(usize),
-    Negate { value: Box<TypedExpr>, operator_span: Span },
+    Negate {
+        value: Box<TypedExpr>,
+        operator_span: Span,
+    },
     Binary {
         op: BinaryOpPublic,
         left: Box<TypedExpr>,
@@ -433,7 +495,10 @@ pub struct TypedProgram {
     pub return_value: TypedExpr,
 }
 
-fn resolve_expression(expression: &Expr, names: &HashMap<String, usize>) -> Result<TypedExpr, Diagnostic> {
+fn resolve_expression(
+    expression: &Expr,
+    names: &HashMap<String, usize>,
+) -> Result<TypedExpr, Diagnostic> {
     let kind = match &expression.kind {
         ExprKind::Integer(value) => TypedExprKind::Constant(*value),
         ExprKind::Name(name) => {
@@ -446,11 +511,19 @@ fn resolve_expression(expression: &Expr, names: &HashMap<String, usize>) -> Resu
             })?;
             TypedExprKind::Local(slot)
         }
-        ExprKind::Negate { value, operator_span } => TypedExprKind::Negate {
+        ExprKind::Negate {
+            value,
+            operator_span,
+        } => TypedExprKind::Negate {
             value: Box::new(resolve_expression(value, names)?),
             operator_span: *operator_span,
         },
-        ExprKind::Binary { op, left, right, operator_span } => {
+        ExprKind::Binary {
+            op,
+            left,
+            right,
+            operator_span,
+        } => {
             let public_op = match op {
                 BinaryOp::Add => BinaryOpPublic::Add,
                 BinaryOp::Subtract => BinaryOpPublic::Subtract,
@@ -466,7 +539,11 @@ fn resolve_expression(expression: &Expr, names: &HashMap<String, usize>) -> Resu
             }
         }
     };
-    Ok(TypedExpr { kind, ty: Type::I64, span: expression.span })
+    Ok(TypedExpr {
+        kind,
+        ty: Type::I64,
+        span: expression.span,
+    })
 }
 
 pub fn verify(program: &TypedProgram) -> Result<(), String> {
@@ -477,7 +554,9 @@ pub fn verify(program: &TypedProgram) -> Result<(), String> {
         match &expression.kind {
             TypedExprKind::Constant(_) => Ok(()),
             TypedExprKind::Local(slot) if *slot < available => Ok(()),
-            TypedExprKind::Local(slot) => Err(format!("IR references unavailable local slot {slot}")),
+            TypedExprKind::Local(slot) => {
+                Err(format!("IR references unavailable local slot {slot}"))
+            }
             TypedExprKind::Negate { value, .. } => verify_expr(value, available),
             TypedExprKind::Binary { left, right, .. } => {
                 verify_expr(left, available)?;
@@ -513,7 +592,10 @@ fn evaluate(expression: &TypedExpr, locals: &[i64]) -> Result<i64, RuntimeError>
             message: format!("verified IR referenced missing local slot {slot}"),
             span: expression.span,
         }),
-        TypedExprKind::Negate { value, operator_span } => {
+        TypedExprKind::Negate {
+            value,
+            operator_span,
+        } => {
             let value = evaluate(value, locals)?;
             value.checked_neg().ok_or_else(|| RuntimeError {
                 code: "DM4001",
@@ -521,7 +603,12 @@ fn evaluate(expression: &TypedExpr, locals: &[i64]) -> Result<i64, RuntimeError>
                 span: *operator_span,
             })
         }
-        TypedExprKind::Binary { op, left, right, operator_span } => {
+        TypedExprKind::Binary {
+            op,
+            left,
+            right,
+            operator_span,
+        } => {
             let left = evaluate(left, locals)?;
             let right = evaluate(right, locals)?;
             let failure = |message: &str| RuntimeError {
@@ -530,21 +617,37 @@ fn evaluate(expression: &TypedExpr, locals: &[i64]) -> Result<i64, RuntimeError>
                 span: *operator_span,
             };
             match op {
-                BinaryOpPublic::Add => left.checked_add(right).ok_or_else(|| failure("integer addition overflow")),
-                BinaryOpPublic::Subtract => left.checked_sub(right).ok_or_else(|| failure("integer subtraction overflow")),
-                BinaryOpPublic::Multiply => left.checked_mul(right).ok_or_else(|| failure("integer multiplication overflow")),
+                BinaryOpPublic::Add => left
+                    .checked_add(right)
+                    .ok_or_else(|| failure("integer addition overflow")),
+                BinaryOpPublic::Subtract => left
+                    .checked_sub(right)
+                    .ok_or_else(|| failure("integer subtraction overflow")),
+                BinaryOpPublic::Multiply => left
+                    .checked_mul(right)
+                    .ok_or_else(|| failure("integer multiplication overflow")),
                 BinaryOpPublic::Divide => {
                     if right == 0 {
-                        Err(RuntimeError { code: "DM4002", message: "division by zero".to_owned(), span: *operator_span })
+                        Err(RuntimeError {
+                            code: "DM4002",
+                            message: "division by zero".to_owned(),
+                            span: *operator_span,
+                        })
                     } else {
-                        left.checked_div(right).ok_or_else(|| failure("integer division overflow"))
+                        left.checked_div(right)
+                            .ok_or_else(|| failure("integer division overflow"))
                     }
                 }
                 BinaryOpPublic::Remainder => {
                     if right == 0 {
-                        Err(RuntimeError { code: "DM4003", message: "remainder by zero".to_owned(), span: *operator_span })
+                        Err(RuntimeError {
+                            code: "DM4003",
+                            message: "remainder by zero".to_owned(),
+                            span: *operator_span,
+                        })
                     } else {
-                        left.checked_rem(right).ok_or_else(|| failure("integer remainder overflow"))
+                        left.checked_rem(right)
+                            .ok_or_else(|| failure("integer remainder overflow"))
                     }
                 }
             }
@@ -602,9 +705,16 @@ pub fn compile(source: &str) -> Result<TypedProgram, Diagnostic> {
     }
 
     let return_value = resolve_expression(&parsed.return_value, &names)?;
-    let program = TypedProgram { bindings, return_value };
+    let program = TypedProgram {
+        bindings,
+        return_value,
+    };
     verify(&program).map_err(|message| {
-        Diagnostic::new("DM5001", format!("internal typed IR verification failed: {message}"), None)
+        Diagnostic::new(
+            "DM5001",
+            format!("internal typed IR verification failed: {message}"),
+            None,
+        )
     })?;
     Ok(program)
 }
@@ -620,12 +730,18 @@ mod tests {
 
     #[test]
     fn evaluates_basic_program() {
-        assert_eq!(run("fn main() -> i64 { let answer = 40 + 2; return answer; }"), Ok(42));
+        assert_eq!(
+            run("fn main() -> i64 { let answer = 40 + 2; return answer; }"),
+            Ok(42)
+        );
     }
 
     #[test]
     fn respects_precedence_and_parentheses() {
-        assert_eq!(run("fn main() -> i64 { return (2 + 3) * 4 - 6 / 2; }"), Ok(17));
+        assert_eq!(
+            run("fn main() -> i64 { return (2 + 3) * 4 - 6 / 2; }"),
+            Ok(17)
+        );
     }
 
     #[test]
@@ -640,7 +756,10 @@ mod tests {
 
     #[test]
     fn rejects_unresolved_names() {
-        assert_eq!(run("fn main() -> i64 { return missing; }"), Err("DM3003".to_owned()));
+        assert_eq!(
+            run("fn main() -> i64 { return missing; }"),
+            Err("DM3003".to_owned())
+        );
     }
 
     #[test]
