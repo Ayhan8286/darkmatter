@@ -377,6 +377,12 @@ impl Parser {
             }
         }
 
+        if matches!(self.current().kind, TokenKind::Eof) {
+            if let Some(error) = self.diagnostics.first() {
+                return Err(error.clone());
+            }
+        }
+
         if matches!(self.current().kind, TokenKind::RightBrace) {
             return Err(Diagnostic::new(
                 "DM2002",
@@ -859,7 +865,7 @@ mod tests {
     #[test]
     fn reports_unexpected_eof_without_panicking() {
         let errors = compile_diagnostics("fn main() -> i64 { let value = 1 +").unwrap_err();
-        assert!(!errors.is_empty());
+        assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].code, "DM2001");
         assert_eq!(errors[0].span.unwrap().start, "fn main() -> i64 { let value = 1 +".len());
     }
