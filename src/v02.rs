@@ -1751,7 +1751,9 @@ mod semantic_tests {
         for (source, expected_span) in cases {
             let errors = compile(source).unwrap_err();
             assert_eq!(errors[0].code, "DM3009");
-            let span = errors[0].span.expect("argument mismatch must have a source span");
+            let span = errors[0]
+                .span
+                .expect("argument mismatch must have a source span");
             assert_eq!(&source[span.start..span.end], expected_span);
         }
     }
@@ -1852,8 +1854,7 @@ mod semantic_tests {
 
     #[test]
     fn verifier_rejects_parameter_and_local_resource_limit_violations() {
-        let mut too_many_parameters =
-            run_compile("fn main() -> i64 { return 42; }").unwrap();
+        let mut too_many_parameters = run_compile("fn main() -> i64 { return 42; }").unwrap();
         let span = too_many_parameters.functions[0].span;
         let mut helper = too_many_parameters.functions[0].clone();
         helper.name = "helper".to_owned();
@@ -1887,8 +1888,7 @@ mod semantic_tests {
 
     #[test]
     fn verifier_rejects_malformed_call_targets_and_argument_types() {
-        let source =
-            "fn main() -> i64 { return identity(1); } fn identity(value: i64) -> i64 { return value; }";
+        let source = "fn main() -> i64 { return identity(1); } fn identity(value: i64) -> i64 { return value; }";
         let mut unknown_target = run_compile(source).unwrap();
         if let TypedExprKind::Call { function_index, .. } =
             &mut unknown_target.functions[0].return_value.kind
@@ -2371,9 +2371,8 @@ mod interpreter_tests {
             ("==", 0),
             ("!=", 42),
         ] {
-            let source = format!(
-                "fn main() -> i64 {{ return if 1 {operator} 2 {{ 42 }} else {{ 0 }}; }}"
-            );
+            let source =
+                format!("fn main() -> i64 {{ return if 1 {operator} 2 {{ 42 }} else {{ 0 }}; }}");
             assert_eq!(run(&source), Ok(expected), "operator {operator}");
         }
 
