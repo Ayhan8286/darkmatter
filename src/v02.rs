@@ -846,7 +846,6 @@ mod tests {
     }
 }
 
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypedProgram {
     pub functions: Vec<TypedFunction>,
@@ -920,11 +919,7 @@ struct FunctionSignature {
     return_type: Type,
 }
 
-fn semantic_error(
-    code: &'static str,
-    message: impl Into<String>,
-    span: Span,
-) -> Diagnostic {
+fn semantic_error(code: &'static str, message: impl Into<String>, span: Span) -> Diagnostic {
     diagnostic(code, message, span)
 }
 
@@ -981,12 +976,7 @@ fn resolve_typed_expression(
             }
             let mut typed_arguments = Vec::with_capacity(arguments.len());
             for (argument, expected) in arguments.iter().zip(&signature.parameter_types) {
-                let typed = resolve_typed_expression(
-                    argument,
-                    names,
-                    function_names,
-                    signatures,
-                )?;
+                let typed = resolve_typed_expression(argument, names, function_names, signatures)?;
                 if typed.ty != *expected {
                     return Err(mismatch(
                         *expected,
@@ -1109,8 +1099,7 @@ fn resolve_typed_expression(
             then_value,
             else_value,
         } => {
-            let condition =
-                resolve_typed_expression(condition, names, function_names, signatures)?;
+            let condition = resolve_typed_expression(condition, names, function_names, signatures)?;
             if condition.ty != Type::Bool {
                 return Err(mismatch(
                     Type::Bool,
@@ -1192,9 +1181,8 @@ fn type_check(program: &Program) -> Result<TypedProgram, Diagnostic> {
         let mut names = std::collections::HashMap::new();
         let mut parameter_names = std::collections::HashSet::new();
         let mut parameters = Vec::with_capacity(function.parameters.len());
-        let mut local_types = Vec::with_capacity(
-            function.parameters.len() + function.body.bindings.len(),
-        );
+        let mut local_types =
+            Vec::with_capacity(function.parameters.len() + function.body.bindings.len());
 
         for (slot, parameter) in function.parameters.iter().enumerate() {
             if !parameter_names.insert(parameter.name.clone()) {
@@ -1216,12 +1204,8 @@ fn type_check(program: &Program) -> Result<TypedProgram, Diagnostic> {
 
         let mut bindings = Vec::with_capacity(function.body.bindings.len());
         for binding in &function.body.bindings {
-            let value = resolve_typed_expression(
-                &binding.value,
-                &names,
-                &function_names,
-                &signatures,
-            )?;
+            let value =
+                resolve_typed_expression(&binding.value, &names, &function_names, &signatures)?;
             if names.contains_key(&binding.name) {
                 let code = if parameter_names.contains(&binding.name) {
                     "DM3006"
@@ -1313,7 +1297,9 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                     .copied()
                     .ok_or_else(|| format!("IR local slot {slot} has no declared type"))?;
                 if ty != expression.ty {
-                    return Err(format!("IR local slot {slot} has an incorrect expression type"));
+                    return Err(format!(
+                        "IR local slot {slot} has an incorrect expression type"
+                    ));
                 }
                 ty
             }
@@ -1321,10 +1307,9 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                 function_index,
                 arguments,
             } => {
-                let target = program
-                    .functions
-                    .get(*function_index)
-                    .ok_or_else(|| format!("IR call references unknown function index {function_index}"))?;
+                let target = program.functions.get(*function_index).ok_or_else(|| {
+                    format!("IR call references unknown function index {function_index}")
+                })?;
                 if arguments.len() != target.parameters.len() {
                     return Err(format!(
                         "IR call to '{}' has incorrect argument count",
@@ -1350,10 +1335,7 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                 Type::I64
             }
             TypedExprKind::Binary {
-                op,
-                left,
-                right,
-                ..
+                op, left, right, ..
             } => {
                 let left_type = verify_expression(left, function, program, available)?;
                 let right_type = verify_expression(right, function, program, available)?;
@@ -1373,7 +1355,9 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                     | BinaryOp::Greater
                     | BinaryOp::GreaterEqual => {
                         if left_type != Type::I64 || right_type != Type::I64 {
-                            return Err("IR ordered comparison operands must both be i64".to_owned());
+                            return Err(
+                                "IR ordered comparison operands must both be i64".to_owned()
+                            );
                         }
                         Type::Bool
                     }
@@ -1417,26 +1401,40 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
     let mut function_names = std::collections::HashSet::new();
     for function in &program.functions {
         if !function_names.insert(function.name.as_str()) {
-            return Err(format!("IR contains duplicate function '{}'", function.name));
+            return Err(format!(
+                "IR contains duplicate function '{}'",
+                function.name
+            ));
         }
     }
 
     let entry = &program.functions[program.entry_function];
     if entry.name != "main" || !entry.parameters.is_empty() || entry.return_type != Type::I64 {
-        return Err("IR entry function does not have the required main() -> i64 signature".to_owned());
+        return Err(
+            "IR entry function does not have the required main() -> i64 signature".to_owned(),
+        );
     }
 
     for function in &program.functions {
         if function.local_types.len() != function.parameters.len() + function.bindings.len() {
-            return Err(format!("IR local type table size is invalid for '{}'", function.name));
+            return Err(format!(
+                "IR local type table size is invalid for '{}'",
+                function.name
+            ));
         }
         let mut names = std::collections::HashSet::new();
         for (slot, parameter) in function.parameters.iter().enumerate() {
             if parameter.slot != slot || function.local_types.get(slot) != Some(&parameter.ty) {
-                return Err(format!("IR parameter slot invariant failed for '{}'", function.name));
+                return Err(format!(
+                    "IR parameter slot invariant failed for '{}'",
+                    function.name
+                ));
             }
             if !names.insert(parameter.name.as_str()) {
-                return Err(format!("IR contains duplicate parameter/local name in '{}'", function.name));
+                return Err(format!(
+                    "IR contains duplicate parameter/local name in '{}'",
+                    function.name
+                ));
             }
         }
         for (index, binding) in function.bindings.iter().enumerate() {
@@ -1444,14 +1442,23 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
             if binding.slot != expected_slot
                 || function.local_types.get(expected_slot) != Some(&binding.ty)
             {
-                return Err(format!("IR local slot invariant failed for '{}'", function.name));
+                return Err(format!(
+                    "IR local slot invariant failed for '{}'",
+                    function.name
+                ));
             }
             if !names.insert(binding.name.as_str()) {
-                return Err(format!("IR contains duplicate parameter/local name in '{}'", function.name));
+                return Err(format!(
+                    "IR contains duplicate parameter/local name in '{}'",
+                    function.name
+                ));
             }
             let inferred = verify_expression(&binding.value, function, program, expected_slot)?;
             if inferred != binding.ty {
-                return Err(format!("IR local initializer type mismatch for '{}'", binding.name));
+                return Err(format!(
+                    "IR local initializer type mismatch for '{}'",
+                    binding.name
+                ));
             }
         }
         let inferred = verify_expression(
@@ -1574,8 +1581,7 @@ mod semantic_tests {
             "DM3009"
         );
         assert_eq!(
-            run_compile("fn main() -> i64 { return if true { 1 } else { false }; }")
-                .unwrap_err(),
+            run_compile("fn main() -> i64 { return if true { 1 } else { false }; }").unwrap_err(),
             "DM3009"
         );
     }
@@ -1587,13 +1593,11 @@ mod semantic_tests {
             "DM3009"
         );
         assert_eq!(
-            run_compile("fn main() -> i64 { return if true < 1 { 1 } else { 0 }; }")
-                .unwrap_err(),
+            run_compile("fn main() -> i64 { return if true < 1 { 1 } else { 0 }; }").unwrap_err(),
             "DM3009"
         );
         assert_eq!(
-            run_compile("fn main() -> i64 { return if true == 1 { 1 } else { 0 }; }")
-                .unwrap_err(),
+            run_compile("fn main() -> i64 { return if true == 1 { 1 } else { 0 }; }").unwrap_err(),
             "DM3009"
         );
     }
@@ -1617,6 +1621,10 @@ mod semantic_tests {
         {
             right.kind = TypedExprKind::Local(2);
         }
-        assert!(verify_typed(&program).unwrap_err().contains("unavailable local slot"));
+        assert!(
+            verify_typed(&program)
+                .unwrap_err()
+                .contains("unavailable local slot")
+        );
     }
 }
