@@ -195,3 +195,10 @@ Issue #14 has three non-normative design documents:
 Current recommendation: make v0.2 a small interpreter-backed language expansion with multiple functions, typed parameters/calls, i64/bool, comparisons, conditional expressions, immutable locals, and bounded call-stack semantics. Defer collections, strings, loops, modules, memory management, and host APIs to later design stages. Preserve v0.1 through explicit language-version selection. Keep Rust as Stage 0 and permanent reference implementation; Stage 1 is a future compiler written in DM-LANG, and Stage 2 is its self-rebuild.
 
 These documents are proposals, not accepted language semantics. Do not implement until owner review and a normative v0.2 specification. ADR 0003 remains accepted; no architecture decision has changed.
+## 10C. v0.2 semantic and grammar drafts
+
+The initial design is expanded into review drafts:
+- spec/V0.2_LANGUAGE_SPEC_DRAFT.md
+- spec/V0.2_GRAMMAR_DRAFT.ebnf.md
+
+These documents are not normative or frozen. They propose multi-function typed programs, i64/bool, comparisons, if/else value expressions, bounded recursion, and explicit language-version selection. Rust remains the compiler host under ADR 0003; the interpreter is the first execution target. v0.1 remains frozen and the default during transition. Owner review is required before implementation.
