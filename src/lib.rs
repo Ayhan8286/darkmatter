@@ -1574,7 +1574,10 @@ mod tests {
             },
         };
 
-        assert!(verify(&program).unwrap_err().contains("unavailable local slot"));
+        assert!(
+            verify(&program)
+                .unwrap_err()
+                .contains("unavailable local slot")
+        );
     }
-
 }
