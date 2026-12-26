@@ -2,7 +2,7 @@ use std::env;
 use std::fs;
 use std::process::ExitCode;
 
-use darkmatter::{compile, interpret, Diagnostic, RuntimeError, Span};
+use darkmatter::{Diagnostic, RuntimeError, Span, compile, interpret};
 
 fn location(source: &str, offset: usize) -> (usize, usize) {
     let mut line = 1;
@@ -28,7 +28,10 @@ fn location(source: &str, offset: usize) -> (usize, usize) {
 fn print_diagnostic(path: &str, source: &str, diagnostic: &Diagnostic) {
     if let Some(Span { start, .. }) = diagnostic.span {
         let (line, column) = location(source, start);
-        eprintln!("{path}:{line}:{column}: error[{}]: {}", diagnostic.code, diagnostic.message);
+        eprintln!(
+            "{path}:{line}:{column}: error[{}]: {}",
+            diagnostic.code, diagnostic.message
+        );
     } else {
         eprintln!("{path}: error[{}]: {}", diagnostic.code, diagnostic.message);
     }
@@ -36,7 +39,10 @@ fn print_diagnostic(path: &str, source: &str, diagnostic: &Diagnostic) {
 
 fn print_runtime_error(path: &str, source: &str, error: &RuntimeError) {
     let (line, column) = location(source, error.span.start);
-    eprintln!("{path}:{line}:{column}: runtime error[{}]: {}", error.code, error.message);
+    eprintln!(
+        "{path}:{line}:{column}: runtime error[{}]: {}",
+        error.code, error.message
+    );
 }
 
 fn usage() {
@@ -95,3 +101,5 @@ fn main() -> ExitCode {
         _ => ExitCode::from(2),
     }
 }
+##[group]Run cargo clippy --all-targets --all-features -- -D warnings
+[36;1mcargo clippy --all-targets --all-features -- -D warnings[0m
