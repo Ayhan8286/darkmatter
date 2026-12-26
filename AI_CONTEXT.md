@@ -159,6 +159,8 @@ The project owner wants Darkmatter built proactively and coherently, not trapped
 - `docs/REQUIREMENTS.md` — initial requirements baseline.
 - `docs/TECHNOLOGY_EVALUATION.md` — technology decision method.
 - `spec/LANGUAGE_DESIGN.md` — language principles and open questions.
+- `spec/V0.1_LANGUAGE_SPEC.md` — normative DM-LANG-0.1 subset.
+- `spec/V0.1_GRAMMAR.ebnf.md` — grammar extract.
 - `roadmap/V0.1.md` — milestone plan.
 - `decisions/` — accepted and proposed ADRs.
 
