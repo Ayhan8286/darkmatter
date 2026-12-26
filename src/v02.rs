@@ -1356,7 +1356,14 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                     ));
                 }
                 for (argument, parameter) in arguments.iter().zip(&target.parameters) {
-                    let actual = verify_expression(argument, function, program, available, depth + 1, expression_nodes)?;
+                    let actual = verify_expression(
+                        argument,
+                        function,
+                        program,
+                        available,
+                        depth + 1,
+                        expression_nodes,
+                    )?;
                     if actual != parameter.ty {
                         return Err(format!(
                             "IR call argument type mismatch for function '{}'",
@@ -1367,7 +1374,14 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                 target.return_type
             }
             TypedExprKind::Negate { value, .. } => {
-                let ty = verify_expression(value, function, program, available, depth + 1, expression_nodes)?;
+                let ty = verify_expression(
+                    value,
+                    function,
+                    program,
+                    available,
+                    depth + 1,
+                    expression_nodes,
+                )?;
                 if ty != Type::I64 {
                     return Err("IR unary negation operand is not i64".to_owned());
                 }
@@ -1376,8 +1390,22 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
             TypedExprKind::Binary {
                 op, left, right, ..
             } => {
-                let left_type = verify_expression(left, function, program, available, depth + 1, expression_nodes)?;
-                let right_type = verify_expression(right, function, program, available, depth + 1, expression_nodes)?;
+                let left_type = verify_expression(
+                    left,
+                    function,
+                    program,
+                    available,
+                    depth + 1,
+                    expression_nodes,
+                )?;
+                let right_type = verify_expression(
+                    right,
+                    function,
+                    program,
+                    available,
+                    depth + 1,
+                    expression_nodes,
+                )?;
                 match op {
                     BinaryOp::Add
                     | BinaryOp::Subtract
@@ -1413,11 +1441,33 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                 then_value,
                 else_value,
             } => {
-                if verify_expression(condition, function, program, available, depth + 1, expression_nodes)? != Type::Bool {
+                if verify_expression(
+                    condition,
+                    function,
+                    program,
+                    available,
+                    depth + 1,
+                    expression_nodes,
+                )? != Type::Bool
+                {
                     return Err("IR conditional condition is not bool".to_owned());
                 }
-                let then_type = verify_expression(then_value, function, program, available, depth + 1, expression_nodes)?;
-                let else_type = verify_expression(else_value, function, program, available, depth + 1, expression_nodes)?;
+                let then_type = verify_expression(
+                    then_value,
+                    function,
+                    program,
+                    available,
+                    depth + 1,
+                    expression_nodes,
+                )?;
+                let else_type = verify_expression(
+                    else_value,
+                    function,
+                    program,
+                    available,
+                    depth + 1,
+                    expression_nodes,
+                )?;
                 if then_type != else_type {
                     return Err("IR conditional branches have different types".to_owned());
                 }
@@ -1704,11 +1754,14 @@ mod semantic_tests {
         program.functions[0].return_value = expression;
         assert!(verify_typed(&program).unwrap_err().contains("depth"));
 
-        let mut too_many_functions =
-            run_compile("fn main() -> i64 { return 42; }").unwrap();
+        let mut too_many_functions = run_compile("fn main() -> i64 { return 42; }").unwrap();
         too_many_functions.functions = (0..=MAX_FUNCTIONS)
             .map(|index| TypedFunction {
-                name: if index == 0 { "main".to_owned() } else { format!("f{index}") },
+                name: if index == 0 {
+                    "main".to_owned()
+                } else {
+                    format!("f{index}")
+                },
                 parameters: Vec::new(),
                 return_type: Type::I64,
                 bindings: Vec::new(),
@@ -1722,7 +1775,11 @@ mod semantic_tests {
             })
             .collect();
         too_many_functions.entry_function = 0;
-        assert!(verify_typed(&too_many_functions).unwrap_err().contains("function count"));
+        assert!(
+            verify_typed(&too_many_functions)
+                .unwrap_err()
+                .contains("function count")
+        );
     }
 
     #[test]
