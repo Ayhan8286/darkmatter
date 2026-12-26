@@ -1350,6 +1350,4 @@ mod tests {
                 end: close_brace + 1,
             })
         );
-    }
-
-}
+    }}
