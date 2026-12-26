@@ -237,20 +237,10 @@ mod tests {
 
     #[test]
     fn accepts_explicit_v01_and_v02_selection() {
-        let v01 = parse_invocation(&args(&[
-            "check",
-            "--language-version",
-            "0.1",
-            "program.dm",
-        ]))
-        .unwrap();
-        let v02 = parse_invocation(&args(&[
-            "run",
-            "--language-version",
-            "0.2",
-            "program.dm",
-        ]))
-        .unwrap();
+        let v01 =
+            parse_invocation(&args(&["check", "--language-version", "0.1", "program.dm"])).unwrap();
+        let v02 =
+            parse_invocation(&args(&["run", "--language-version", "0.2", "program.dm"])).unwrap();
         assert_eq!(v01.version, LanguageVersion::V01);
         assert_eq!(v02.version, LanguageVersion::V02);
     }
