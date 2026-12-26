@@ -842,7 +842,7 @@ mod tests {
 
     #[test]
     fn v02_lexer_preserves_utf8_spans_and_accepts_crlf_tabs_and_unicode_comments() {
-        let source = "// café — comment\\r\\nfn main() -> i64 {\\r\\n\\treturn 42;\\r\\n}";
+        let source = "// café — comment\r\nfn main() -> i64 {\r\n\treturn 42;\r\n}";
         assert!(parse(source).is_ok());
 
         let invalid = "fn main() -> i64 { return café; }";
