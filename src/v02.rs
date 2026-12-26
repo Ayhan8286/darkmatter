@@ -892,9 +892,9 @@ mod tests {
     #[test]
     fn rejects_expression_depth_combined_across_precedence_levels() {
         let expression = format!(
-            "{}{}",
+            "{}{}1",
             "1 + ".repeat(MAX_NESTING / 2),
-            format!("{}1", "1 * ".repeat(MAX_NESTING / 2))
+            "1 * ".repeat(MAX_NESTING / 2)
         );
         let source = format!("fn main() -> i64 {{ return {expression}; }}");
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
