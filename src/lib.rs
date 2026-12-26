@@ -351,10 +351,9 @@ impl Parser {
                     self.advance();
                     break;
                 }
-                TokenKind::Let
-                | TokenKind::Return
-                | TokenKind::RightBrace
-                | TokenKind::Eof => break,
+                TokenKind::Let | TokenKind::Return | TokenKind::RightBrace | TokenKind::Eof => {
+                    break;
+                }
                 _ => {
                     self.advance();
                 }
@@ -366,7 +365,10 @@ impl Parser {
         self.expect(TokenKind::Fn, "'fn'")?;
         let (function_name, function_name_span) = self.identifier()?;
         self.expect(TokenKind::LeftParen, "'('")?;
-        self.expect(TokenKind::RightParen, "')' (v0.1 functions take no parameters)")?;
+        self.expect(
+            TokenKind::RightParen,
+            "')' (v0.1 functions take no parameters)",
+        )?;
         self.expect(TokenKind::Arrow, "'->'")?;
         self.expect(TokenKind::I64, "'i64' return type")?;
         self.expect(TokenKind::LeftBrace, "'{'")?;
@@ -859,8 +861,7 @@ pub fn compile(source: &str) -> Result<TypedProgram, Diagnostic> {
     compile_diagnostics(source).map_err(|mut diagnostics| {
         if diagnostics.is_empty() {
             Diagnostic::new("DM5001", "compilation failed without a diagnostic", None)
-        }
-        else {
+        } else {
             diagnostics.remove(0)
         }
     })
@@ -955,7 +956,10 @@ mod tests {
 
     #[test]
     fn rejects_token_count_larger_than_documented_limit() {
-        let source = format!("fn main() -> i64 {{ return {}; }}", "1+".repeat(MAX_TOKENS / 2));
+        let source = format!(
+            "fn main() -> i64 {{ return {}; }}",
+            "1+".repeat(MAX_TOKENS / 2)
+        );
         let errors = compile_diagnostics(&source).unwrap_err();
         assert!(errors.iter().any(|error| error.code == "DM1004"));
     }
@@ -968,7 +972,10 @@ mod tests {
 
     #[test]
     fn rejects_expression_tree_larger_than_configured_limit() {
-        let expression = (0..MAX_EXPRESSION_NODES).map(|_| "1").collect::<Vec<_>>().join(" + ");
+        let expression = (0..MAX_EXPRESSION_NODES)
+            .map(|_| "1")
+            .collect::<Vec<_>>()
+            .join(" + ");
         let source = format!("fn main() -> i64 {{ return {expression}; }}");
         let errors = compile_diagnostics(&source).unwrap_err();
         assert_eq!(errors[0].code, "DM2001");
