@@ -841,6 +841,30 @@ mod tests {
     }
 
     #[test]
+    fn v02_lexer_preserves_utf8_spans_and_accepts_crlf_tabs_and_unicode_comments() {
+        let source = "// café — comment\\r\\nfn main() -> i64 {\\r\\n\\treturn 42;\\r\\n}";
+        assert!(parse(source).is_ok());
+
+        let invalid = "fn main() -> i64 { return café; }";
+        let errors = parse(invalid).unwrap_err();
+        let invalid_character = errors.iter().find(|error| error.code == "DM1001").unwrap();
+        let span = invalid_character.span.expect("invalid UTF-8 character needs a span");
+        assert_eq!(&invalid[span.start..span.end], "é");
+        assert_eq!(span.start, invalid.find('é').unwrap());
+    }
+
+    #[test]
+    fn v02_lexer_caps_diagnostics_and_reports_one_suppression_notice() {
+        let source = format!("{} fn main() -> i64 {{ return 42; }}", "@".repeat(80));
+        let errors = parse(&source).unwrap_err();
+        assert_eq!(errors.len(), MAX_DIAGNOSTICS + 1);
+        assert!(errors[..MAX_DIAGNOSTICS]
+            .iter()
+            .all(|error| error.code == "DM1001"));
+        assert_eq!(errors[MAX_DIAGNOSTICS].code, "DM9001");
+    }
+
+    #[test]
     fn enforces_function_parameter_and_local_limits() {
         let many_functions = format!(
             "{}fn main() -> i64 {{ return 0; }}",
@@ -1853,6 +1877,38 @@ mod semantic_tests {
     }
 
     #[test]
+    fn verifier_rejects_total_expression_node_limit_independently_of_parser() {
+        fn balanced_expression(depth: usize, span: Span) -> TypedExpr {
+            if depth == 0 {
+                return TypedExpr {
+                    kind: TypedExprKind::I64(1),
+                    ty: Type::I64,
+                    span,
+                };
+            }
+            TypedExpr {
+                kind: TypedExprKind::Binary {
+                    op: BinaryOp::Add,
+                    left: Box::new(balanced_expression(depth - 1, span)),
+                    right: Box::new(balanced_expression(depth - 1, span)),
+                    operator_span: span,
+                },
+                ty: Type::I64,
+                span,
+            }
+        }
+
+        let mut program = run_compile("fn main() -> i64 { return 42; }").unwrap();
+        let span = program.functions[0].return_value.span;
+        program.functions[0].return_value = balanced_expression(14, span);
+        assert!(
+            verify_typed(&program)
+                .unwrap_err()
+                .contains("expression node count")
+        );
+    }
+
+    #[test]
     fn verifier_rejects_parameter_and_local_resource_limit_violations() {
         let mut too_many_parameters = run_compile("fn main() -> i64 { return 42; }").unwrap();
         let span = too_many_parameters.functions[0].span;
@@ -2470,6 +2526,35 @@ mod interpreter_tests {
             run("fn main() -> i64 { return -(-9223372036854775807 - 1); }"),
             Err("DM4001".to_owned())
         );
+    }
+
+    #[test]
+    fn accepts_exactly_256_active_frames_and_rejects_the_next_call() {
+        let source =
+            "fn recurse(n: i64) -> i64 { return if n == 0 { 42 } else { recurse(n - 1) }; } fn main() -> i64 { return recurse(254); }";
+        assert_eq!(run(source), Ok(42));
+
+        let one_too_deep = source.replace("recurse(254)", "recurse(255)");
+        let program = compile(&one_too_deep).unwrap();
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(error.code, "DM4004");
+    }
+
+    #[test]
+    fn preserves_all_inherited_checked_i64_arithmetic_edges() {
+        for source in [
+            "fn main() -> i64 { return (-9223372036854775807 - 1) / -1; }",
+            "fn main() -> i64 { return (-9223372036854775807 - 1) % -1; }",
+            "fn main() -> i64 { return (-9223372036854775807 - 1) - 1; }",
+            "fn main() -> i64 { return 9223372036854775807 * 2; }",
+        ] {
+            assert_eq!(run(source), Err("DM4001".to_owned()), "{source}");
+        }
+
+        assert_eq!(run("fn main() -> i64 { return -7 / 3; }"), Ok(-2));
+        assert_eq!(run("fn main() -> i64 { return -7 % 3; }"), Ok(-1));
+        assert_eq!(run("fn main() -> i64 { return 7 / -3; }"), Ok(-2));
+        assert_eq!(run("fn main() -> i64 { return 7 % -3; }"), Ok(1));
     }
 
     #[test]
