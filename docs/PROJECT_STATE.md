@@ -110,7 +110,7 @@ Implemented in the PR branch (not yet CI-verified):
 - Semantic analysis collects independent errors from separate bindings.
 - CLI prints all diagnostics returned by the new API.
 - Added explicit implementation limits: 1 MiB source, 65,536 tokens, 128 parenthesis nesting levels, 512 expression nodes, and 64 diagnostics plus a suppression notice.
-- Added tests for lexical/syntax/semantic aggregation, unexpected EOF without cascades, UTF-8 byte spans, diagnostic caps, and resource limits. The branch currently contains 38 unit tests plus the existing 3 integration tests; this is a test inventory, not a passing test result.
+- Added tests for lexical/syntax/semantic aggregation, unexpected EOF without cascades, duplicate-plus-unresolved errors in one binding, UTF-8 byte spans, diagnostic caps, and resource limits. The branch currently contains 39 unit tests plus the existing 3 integration tests; this is a test inventory, not a passing test result.
 
 **Validation status:** pending. The local environment has no Rust toolchain. GitHub currently reports no Actions runs or commit statuses for the PR head, despite the workflow being configured for pushes and pull requests. Do not treat the prior run #45 as validation of this branch.
 
