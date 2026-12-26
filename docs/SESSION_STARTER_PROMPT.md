@@ -56,7 +56,7 @@ The repository now contains:
 
 The initial implementation uses no third-party Rust dependencies and is intentionally a single crate. Do not split it into many crates without a concrete benefit.
 
-GitHub Actions run #13 passed on the pinned Rust 1.101.0 toolchain for formatting, Clippy, and tests. The later workflow adds CLI smoke checks and more conformance tests; inspect the latest CI run before stating current status. Never treat an older green run as proof that the latest commit is green.
+GitHub Actions run #38 passed on the pinned Rust 1.101.0 toolchain: formatting, Clippy, 27 unit tests, 3 spec-conformance integration tests, and CLI smoke checks all passed. Run: https://github.com/Ayhan8286/darkmatter/actions/runs/51923454241. Always inspect the latest CI run before stating current status.
 
 ### Rules you must follow
 
@@ -72,9 +72,9 @@ GitHub Actions run #13 passed on the pinned Rust 1.101.0 toolchain for formattin
 
 ### Current project state and active work
 
-The language subset and compiler foundation are documented. A first compiler implementation exists and has passed initial automated CI. The active implementation/hardening work is GitHub issue #3:
+The language subset and compiler foundation are documented. The first Rust compiler vertical slice is implemented and CI-verified. Issues #1, #2, and #3 are complete. The active hardening work is GitHub issue #4:
 
-https://github.com/Ayhan8286/darkmatter/issues/3
+https://github.com/Ayhan8286/darkmatter/issues/4
 
 Issue #1 (compiler core foundation decision) and issue #2 (v0.1 language subset) are completed. Native/portable backend decisions remain intentionally deferred.
 
