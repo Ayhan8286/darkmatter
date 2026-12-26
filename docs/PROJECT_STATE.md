@@ -50,8 +50,8 @@ The implementation is intentionally a single crate with no third-party dependenc
 
 ## 4. Latest verified CI evidence
 
-**GitHub Actions run #38:**  
-https://github.com/Ayhan8286/darkmatter/actions/runs/51923454241
+**GitHub Actions run #45:**  
+https://github.com/Ayhan8286/darkmatter/actions/runs/51923622866
 
 Pinned Rust toolchain: 1.101.0
 
@@ -110,7 +110,7 @@ Do not claim support for any feature outside DM-LANG-0.1.
 - Added 10 spec fixture programs.
 - Pinned Rust 1.101.0 and committed Cargo.lock.
 - Added GitHub Actions for formatting, Clippy, tests, and CLI smoke checks.
-- GitHub Actions run #38 passed all checks.
+- GitHub Actions run #45 passed all checks.
 
 ## 9. Exact next action
 
