@@ -3,8 +3,8 @@
 **Last verified:** 2026-12-26  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** DM-LANG-0.1 conformance audit in progress; three audit PRs merged  
-**Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. Diagnostics hardening is merged. Conformance audit PRs #7–#9 are merged. Latest verified audit CI run #91 passed formatting, Clippy, 58 compiler unit tests, 3 CLI location tests, 3 conformance integration tests, and CLI smoke checks on Rust 1.101.0.
+**Current stage:** DM-LANG-0.1 frozen; compiler vertical slice and diagnostics milestones complete  
+**Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. Diagnostics hardening is merged. Conformance audit PRs #7–#13 are merged. The language spec, grammar, and conformance matrix are frozen. GitHub Actions run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks on Rust 1.101.0.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -28,7 +28,7 @@ Authoritative records:
 **Specification:** DM-LANG-0.1  
 **Primary file:** `spec/V0.1_LANGUAGE_SPEC.md`  
 **Grammar extract:** `spec/V0.1_GRAMMAR.ebnf.md`  
-**Status:** Draft for implementation; normative for the defined v0.1 subset. Conformance audit is underway; not yet frozen.
+**Status:** Frozen for v0.1; normative for the defined subset.
 
 The subset defines one `fn main() -> i64`, one UTF-8 source file, ASCII identifiers, decimal integer literals, line comments, immutable `let` bindings, i64 expressions, parentheses, unary negation, arithmetic operators, sequential name visibility, no shadowing, checked arithmetic, division/remainder behavior, diagnostic categories, source spans, and conformance examples.
 
@@ -39,10 +39,11 @@ Features outside the specification are unsupported: multiple functions/modules, 
 - `Cargo.toml` — Rust crate manifest; no third-party dependencies.
 - `Cargo.lock` — committed lockfile.
 - `rust-toolchain.toml` — pins Rust 1.101.0.
-- `src/lib.rs` — lexer, parser, AST, name resolution, typed IR, verifier, interpreter, and 58 compiler unit tests.
+- `src/lib.rs` — lexer, parser, AST, name resolution, typed IR, verifier, interpreter, and 68 compiler unit tests.
 - `src/main.rs` — `dm check` and `dm run` CLI, with 3 source-location unit tests.
 - `examples/hello.dm` — first executable example.
 - `tests/conformance.rs` — spec-driven integration harness.
+- `spec/V0.1_CONFORMANCE_MATRIX.md` — normative-rule-to-test mapping.
 - `tests/fixtures/` — 10 valid/invalid/runtime conformance source fixtures.
 - `.github/workflows/ci.yml` — formatting, Clippy, test, and CLI smoke checks.
 
@@ -50,15 +51,15 @@ The implementation is intentionally a single crate with no third-party dependenc
 
 ## 4. Latest verified CI evidence
 
-**Latest audit CI run #91:**  
-https://github.com/Ayhan8286/darkmatter/actions/runs/51926667406
+**Latest verified CI run #116:**  
+https://github.com/Ayhan8286/darkmatter/actions/runs/51927481711
 
 Pinned Rust toolchain: 1.101.0
 
 Results:
 - `cargo fmt --all -- --check`: passed.
 - `cargo clippy --all-targets --all-features -- -D warnings`: passed.
-- `cargo test --all-targets`: 58 compiler unit tests + 3 CLI unit tests + 3 integration tests passed; 0 failed.
+- `cargo test --all-targets`: 68 compiler unit tests + 3 CLI unit tests + 3 integration tests passed; 0 failed.
 - CLI smoke checks passed:
   - `cargo run -- check examples/hello.dm`
   - `cargo run --quiet -- run examples/hello.dm` with expected output `42`.
@@ -97,7 +98,7 @@ Do not claim support for any feature outside DM-LANG-0.1.
 - Issue #2: define the first language subset — closed; DM-LANG-0.1 specification committed.
 - Issue #3: implement the Rust compiler vertical slice — closed; initial compiler, conformance fixtures, and CI verified.
 - Issue #4: harden compiler diagnostics and parser error recovery — closed; PR #5 merged and CI run #87 passed.
-- Issue #6: audit and freeze DM-LANG-0.1 against the compiler — active; PRs #7, #8, and #9 merged with passing CI.
+- Issue #6: audit and freeze DM-LANG-0.1 against the compiler — closed; PRs #7–#13 merged and spec frozen.
 
 ## 8. Completed diagnostics hardening
 
@@ -116,11 +117,19 @@ Implemented and merged:
 
 **Verified CI results:** formatting passed; Clippy passed with warnings denied; 40 unit tests and 3 conformance integration tests passed; CLI smoke checks passed.
 
-## 9. Active task — DM-LANG-0.1 conformance audit
+## 9. Completed DM-LANG-0.1 conformance audit and freeze
 
-Issue #6: https://github.com/Ayhan8286/darkmatter/issues/6
+Issue #6: https://github.com/Ayhan8286/darkmatter/issues/6 (closed)
 
-PR #7 added core conformance tests (50 compiler unit tests). PR #8 added arithmetic/lexical edge cases (58 compiler unit tests). PR #9 added three CLI source-location tests. CI run #91 passed all checks: formatting, Clippy, 58 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks. Continue auditing diagnostic codes/spans and unsupported syntax, then freeze the v0.1 subset only when every normative rule is covered. Do not add new language features or begin native backend work during this task.
+Audit PRs #7–#13 are merged. They added boundary coverage for integer limits, arithmetic traps, associativity, comments/whitespace, Unicode source spans, CLI line/column reporting, runtime/compile diagnostic spans, unsupported syntax, and nested IR verification. A conformance matrix maps normative rules to executable tests.
+
+The IR contract was clarified to match the straight-line v0.1 IR: ordered local definitions plus exactly one return-value field. Missing/duplicate returns and control-flow edges are structurally unrepresentable; the verifier checks type tags and local-slot invariants.
+
+The spec and grammar are marked Frozen for v0.1. CI run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks. The run validates source code at PR #13's head; subsequent changes were documentation/spec freeze records only.
+
+**Freeze records:** `spec/V0.1_LANGUAGE_SPEC.md`, `spec/V0.1_GRAMMAR.ebnf.md`, `spec/V0.1_CONFORMANCE_MATRIX.md`.
+
+Next milestone: plan the next language evolution or bootstrap strategy through explicit design documents/ADRs before adding features. Do not silently change frozen v0.1 semantics.
 
 AI_CONTEXT.md, AGENTS.md, the accepted ADRs, and the language specification remain authoritative for project direction and semantics.
 
@@ -142,14 +151,11 @@ AI_CONTEXT.md, AGENTS.md, the accepted ADRs, and the language specification rema
 - Merged PR #5 after CI run #87 passed formatting, Clippy, 40 unit tests, 3 integration tests, and CLI smoke checks.
 - Added multi-diagnostic API, bounded parser recovery, resource limits, and regression tests.
 
-### 2026-12-26 — DM-LANG-0.1 conformance audit
-- Merged PR #7 (50 compiler unit tests), PR #8 (58 compiler unit tests), and PR #9 (3 CLI source-location tests).
-- Latest audit CI run #91 passed formatting, Clippy, 58 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks.
+### 2026-12-26 — DM-LANG-0.1 conformance audit and freeze
+- Merged PRs #7–#13 covering arithmetic, lexical, diagnostic-span, unsupported-syntax, CLI location, conformance matrix, and IR-contract verification.
+- Froze the language spec and grammar; added `spec/V0.1_CONFORMANCE_MATRIX.md`.
+- CI run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 integration tests, and CLI smoke checks.
 
 ## 11. Exact next action
 
-Continue issue #6: https://github.com/Ayhan8286/darkmatter/issues/6
-1. Finish a rule-by-rule audit of diagnostic codes, source locations, and unsupported syntax.
-2. Add any missing direct conformance cases and fix discrepancies.
-3. Confirm the full corpus maps to every normative rule.
-4. Freeze the v0.1 spec only after the complete audit passes CI.
+DM-LANG-0.1 is frozen. Do not change its syntax or observable semantics without a documented specification revision. The next milestone should be a deliberate design decision for the language's next version and bootstrapping path, with compatibility rules and ADRs before implementation. Keep native backend work, self-hosting, and broader ecosystem expansion separate milestones.
