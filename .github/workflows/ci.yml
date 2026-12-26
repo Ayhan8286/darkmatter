@@ -30,3 +30,8 @@ jobs:
 
       - name: Run tests
         run: cargo test --all-targets
+
+      - name: Smoke-test CLI
+        run: |
+          cargo run -- check examples/hello.dm
+          test "$(cargo run --quiet -- run examples/hello.dm)" = "42"
