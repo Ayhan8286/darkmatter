@@ -1,0 +1,696 @@
+#![forbid(unsafe_code)]
+
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+    pub start: usize,
+    pub end: usize,
+}
+
+impl Span {
+    fn join(self, other: Span) -> Span {
+        Span { start: self.start, end: other.end }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub code: &'static str,
+    pub message: String,
+    pub span: Option<Span>,
+}
+
+impl Diagnostic {
+    fn new(code: &'static str, message: impl Into<String>, span: Option<Span>) -> Self {
+        Self { code, message: message.into(), span }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum TokenKind {
+    Fn,
+    Let,
+    Return,
+    I64,
+    Identifier(String),
+    Integer(i64),
+    LeftParen,
+    RightParen,
+    LeftBrace,
+    RightBrace,
+    Colon,
+    Semicolon,
+    Arrow,
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Percent,
+    Equal,
+    Eof,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Token {
+    kind: TokenKind,
+    span: Span,
+}
+
+fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
+    let mut chars = source.char_indices().peekable();
+    let mut tokens = Vec::new();
+
+    while let Some((start, ch)) = chars.next() {
+        if matches!(ch, ' ' | '\t' | '\n' | '\r') {
+            continue;
+        }
+
+        if ch == '/' {
+            if matches!(chars.peek(), Some((_, '/'))) {
+                chars.next();
+                while let Some((_, next)) = chars.peek().copied() {
+                    if matches!(next, '\n' | '\r') {
+                        break;
+                    }
+                    chars.next();
+                }
+                continue;
+            }
+            tokens.push(Token { kind: TokenKind::Slash, span: Span { start, end: start + 1 } });
+            continue;
+        }
+
+        if ch.is_ascii_alphabetic() || ch == '_' {
+            let mut end = start + ch.len_utf8();
+            while let Some((index, next)) = chars.peek().copied() {
+                if next.is_ascii_alphanumeric() || next == '_' {
+                    chars.next();
+                    end = index + next.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            let word = &source[start..end];
+            let kind = match word {
+                "fn" => TokenKind::Fn,
+                "let" => TokenKind::Let,
+                "return" => TokenKind::Return,
+                "i64" => TokenKind::I64,
+                _ => TokenKind::Identifier(word.to_owned()),
+            };
+            tokens.push(Token { kind, span: Span { start, end } });
+            continue;
+        }
+
+        if ch.is_ascii_digit() {
+            let mut end = start + 1;
+            while let Some((index, next)) = chars.peek().copied() {
+                if next.is_ascii_digit() {
+                    chars.next();
+                    end = index + 1;
+                } else {
+                    break;
+                }
+            }
+            let text = &source[start..end];
+            let value = text.parse::<i64>().map_err(|_| {
+                Diagnostic::new(
+                    "DM1002",
+                    format!("integer literal is outside the supported i64 literal range: {text}"),
+                    Some(Span { start, end }),
+                )
+            })?;
+            tokens.push(Token { kind: TokenKind::Integer(value), span: Span { start, end } });
+            continue;
+        }
+
+        let (kind, end) = match ch {
+            '(' => (TokenKind::LeftParen, start + 1),
+            ')' => (TokenKind::RightParen, start + 1),
+            '{' => (TokenKind::LeftBrace, start + 1),
+            '}' => (TokenKind::RightBrace, start + 1),
+            ':' => (TokenKind::Colon, start + 1),
+            ';' => (TokenKind::Semicolon, start + 1),
+            '+' => (TokenKind::Plus, start + 1),
+            '*' => (TokenKind::Star, start + 1),
+            '%' => (TokenKind::Percent, start + 1),
+            '=' => (TokenKind::Equal, start + 1),
+            '-' => {
+                if matches!(chars.peek(), Some((_, '>'))) {
+                    let (index, _) = chars.next().expect("peeked arrow character");
+                    (TokenKind::Arrow, index + 1)
+                } else {
+                    (TokenKind::Minus, start + 1)
+                }
+            }
+            _ => {
+                return Err(Diagnostic::new(
+                    "DM1001",
+                    format!("invalid character {ch:?}"),
+                    Some(Span { start, end: start + ch.len_utf8() }),
+                ));
+            }
+        };
+        tokens.push(Token { kind, span: Span { start, end } });
+    }
+
+    tokens.push(Token {
+        kind: TokenKind::Eof,
+        span: Span { start: source.len(), end: source.len() },
+    });
+    Ok(tokens)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BinaryOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Remainder,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ExprKind {
+    Integer(i64),
+    Name(String),
+    Negate { value: Box<Expr>, operator_span: Span },
+    Binary {
+        op: BinaryOp,
+        left: Box<Expr>,
+        right: Box<Expr>,
+        operator_span: Span,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Expr {
+    kind: ExprKind,
+    span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LetBinding {
+    name: String,
+    name_span: Span,
+    value: Expr,
+    span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ParsedProgram {
+    function_name: String,
+    function_name_span: Span,
+    bindings: Vec<LetBinding>,
+    return_value: Expr,
+}
+
+struct Parser {
+    tokens: Vec<Token>,
+    position: usize,
+    nesting: usize,
+}
+
+impl Parser {
+    fn new(tokens: Vec<Token>) -> Self {
+        Self { tokens, position: 0, nesting: 0 }
+    }
+
+    fn current(&self) -> &Token {
+        &self.tokens[self.position]
+    }
+
+    fn advance(&mut self) -> Token {
+        let token = self.tokens[self.position].clone();
+        if !matches!(token.kind, TokenKind::Eof) {
+            self.position += 1;
+        }
+        token
+    }
+
+    fn error(&self, message: impl Into<String>) -> Diagnostic {
+        Diagnostic::new("DM2001", message, Some(self.current().span))
+    }
+
+    fn expect(&mut self, expected: TokenKind, description: &str) -> Result<Token, Diagnostic> {
+        if std::mem::discriminant(&self.current().kind) == std::mem::discriminant(&expected) {
+            Ok(self.advance())
+        } else {
+            Err(self.error(format!("expected {description}")))
+        }
+    }
+
+    fn identifier(&mut self) -> Result<(String, Span), Diagnostic> {
+        match self.current().kind.clone() {
+            TokenKind::Identifier(name) => {
+                let token = self.advance();
+                Ok((name, token.span))
+            }
+            _ => Err(self.error("expected an identifier")),
+        }
+    }
+
+    fn parse_program(&mut self) -> Result<ParsedProgram, Diagnostic> {
+        self.expect(TokenKind::Fn, "'fn'")?;
+        let (function_name, function_name_span) = self.identifier()?;
+        self.expect(TokenKind::LeftParen, "'('")?;
+        self.expect(TokenKind::RightParen, "')' (v0.1 functions take no parameters)")?;
+        self.expect(TokenKind::Arrow, "'->'")?;
+        self.expect(TokenKind::I64, "'i64' return type")?;
+        self.expect(TokenKind::LeftBrace, "'{'")?;
+
+        let mut bindings = Vec::new();
+        while matches!(self.current().kind, TokenKind::Let) {
+            bindings.push(self.parse_let()?);
+        }
+
+        if matches!(self.current().kind, TokenKind::RightBrace) {
+            return Err(Diagnostic::new(
+                "DM2002",
+                "function body must end with a return statement",
+                Some(self.current().span),
+            ));
+        }
+
+        self.expect(TokenKind::Return, "'return'")?;
+        let return_value = self.parse_expression()?;
+        self.expect(TokenKind::Semicolon, "';' after return expression")?;
+        self.expect(TokenKind::RightBrace, "'}' after return statement")?;
+        self.expect(TokenKind::Eof, "end of file")?;
+
+        Ok(ParsedProgram { function_name, function_name_span, bindings, return_value })
+    }
+
+    fn parse_let(&mut self) -> Result<LetBinding, Diagnostic> {
+        let start = self.expect(TokenKind::Let, "'let'")?.span;
+        let (name, name_span) = self.identifier()?;
+        self.expect(TokenKind::Equal, "'='")?;
+        let value = self.parse_expression()?;
+        let end = self.expect(TokenKind::Semicolon, "';' after let binding")?.span;
+        Ok(LetBinding { name, name_span, value, span: start.join(end) })
+    }
+
+    fn parse_expression(&mut self) -> Result<Expr, Diagnostic> {
+        self.parse_additive()
+    }
+
+    fn parse_additive(&mut self) -> Result<Expr, Diagnostic> {
+        let mut expression = self.parse_multiplicative()?;
+        loop {
+            let op = match self.current().kind {
+                TokenKind::Plus => BinaryOp::Add,
+                TokenKind::Minus => BinaryOp::Subtract,
+                _ => break,
+            };
+            let operator_span = self.advance().span;
+            let right = self.parse_multiplicative()?;
+            let span = expression.span.join(right.span);
+            expression = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(expression),
+                    right: Box::new(right),
+                    operator_span,
+                },
+                span,
+            };
+        }
+        Ok(expression)
+    }
+
+    fn parse_multiplicative(&mut self) -> Result<Expr, Diagnostic> {
+        let mut expression = self.parse_unary()?;
+        loop {
+            let op = match self.current().kind {
+                TokenKind::Star => BinaryOp::Multiply,
+                TokenKind::Slash => BinaryOp::Divide,
+                TokenKind::Percent => BinaryOp::Remainder,
+                _ => break,
+            };
+            let operator_span = self.advance().span;
+            let right = self.parse_unary()?;
+            let span = expression.span.join(right.span);
+            expression = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(expression),
+                    right: Box::new(right),
+                    operator_span,
+                },
+                span,
+            };
+        }
+        Ok(expression)
+    }
+
+    fn parse_unary(&mut self) -> Result<Expr, Diagnostic> {
+        if matches!(self.current().kind, TokenKind::Minus) {
+            let operator = self.advance();
+            let value = self.parse_primary()?;
+            let span = operator.span.join(value.span);
+            return Ok(Expr {
+                kind: ExprKind::Negate { value: Box::new(value), operator_span: operator.span },
+                span,
+            });
+        }
+        self.parse_primary()
+    }
+
+    fn parse_primary(&mut self) -> Result<Expr, Diagnostic> {
+        match self.current().kind.clone() {
+            TokenKind::Integer(value) => {
+                let token = self.advance();
+                Ok(Expr { kind: ExprKind::Integer(value), span: token.span })
+            }
+            TokenKind::Identifier(name) => {
+                let token = self.advance();
+                Ok(Expr { kind: ExprKind::Name(name), span: token.span })
+            }
+            TokenKind::LeftParen => {
+                let open = self.advance();
+                if self.nesting >= 256 {
+                    return Err(self.error("expression nesting limit (256) exceeded"));
+                }
+                self.nesting += 1;
+                let parsed = self.parse_expression();
+                self.nesting -= 1;
+                let mut expression = parsed?;
+                let close = self.expect(TokenKind::RightParen, "')'")?;
+                expression.span = open.span.join(close.span);
+                Ok(expression)
+            }
+            _ => Err(self.error("expected an integer, identifier, or parenthesized expression")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Type {
+    I64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypedExprKind {
+    Constant(i64),
+    Local(usize),
+    Negate { value: Box<TypedExpr>, operator_span: Span },
+    Binary {
+        op: BinaryOpPublic,
+        left: Box<TypedExpr>,
+        right: Box<TypedExpr>,
+        operator_span: Span,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinaryOpPublic {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Remainder,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedExpr {
+    pub kind: TypedExprKind,
+    pub ty: Type,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedBinding {
+    pub slot: usize,
+    pub name: String,
+    pub value: TypedExpr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedProgram {
+    pub bindings: Vec<TypedBinding>,
+    pub return_value: TypedExpr,
+}
+
+fn resolve_expression(expression: &Expr, names: &HashMap<String, usize>) -> Result<TypedExpr, Diagnostic> {
+    let kind = match &expression.kind {
+        ExprKind::Integer(value) => TypedExprKind::Constant(*value),
+        ExprKind::Name(name) => {
+            let slot = names.get(name).copied().ok_or_else(|| {
+                Diagnostic::new(
+                    "DM3003",
+                    format!("unresolved identifier '{name}'"),
+                    Some(expression.span),
+                )
+            })?;
+            TypedExprKind::Local(slot)
+        }
+        ExprKind::Negate { value, operator_span } => TypedExprKind::Negate {
+            value: Box::new(resolve_expression(value, names)?),
+            operator_span: *operator_span,
+        },
+        ExprKind::Binary { op, left, right, operator_span } => {
+            let public_op = match op {
+                BinaryOp::Add => BinaryOpPublic::Add,
+                BinaryOp::Subtract => BinaryOpPublic::Subtract,
+                BinaryOp::Multiply => BinaryOpPublic::Multiply,
+                BinaryOp::Divide => BinaryOpPublic::Divide,
+                BinaryOp::Remainder => BinaryOpPublic::Remainder,
+            };
+            TypedExprKind::Binary {
+                op: public_op,
+                left: Box::new(resolve_expression(left, names)?),
+                right: Box::new(resolve_expression(right, names)?),
+                operator_span: *operator_span,
+            }
+        }
+    };
+    Ok(TypedExpr { kind, ty: Type::I64, span: expression.span })
+}
+
+pub fn verify(program: &TypedProgram) -> Result<(), String> {
+    fn verify_expr(expression: &TypedExpr, available: usize) -> Result<(), String> {
+        if expression.ty != Type::I64 {
+            return Err("v0.1 IR expression has a non-i64 type".to_owned());
+        }
+        match &expression.kind {
+            TypedExprKind::Constant(_) => Ok(()),
+            TypedExprKind::Local(slot) if *slot < available => Ok(()),
+            TypedExprKind::Local(slot) => Err(format!("IR references unavailable local slot {slot}")),
+            TypedExprKind::Negate { value, .. } => verify_expr(value, available),
+            TypedExprKind::Binary { left, right, .. } => {
+                verify_expr(left, available)?;
+                verify_expr(right, available)
+            }
+        }
+    }
+
+    for (expected_slot, binding) in program.bindings.iter().enumerate() {
+        if binding.slot != expected_slot {
+            return Err(format!(
+                "IR local slots must be contiguous: expected {expected_slot}, found {}",
+                binding.slot
+            ));
+        }
+        verify_expr(&binding.value, expected_slot)?;
+    }
+    verify_expr(&program.return_value, program.bindings.len())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimeError {
+    pub code: &'static str,
+    pub message: String,
+    pub span: Span,
+}
+
+fn evaluate(expression: &TypedExpr, locals: &[i64]) -> Result<i64, RuntimeError> {
+    match &expression.kind {
+        TypedExprKind::Constant(value) => Ok(*value),
+        TypedExprKind::Local(slot) => locals.get(*slot).copied().ok_or_else(|| RuntimeError {
+            code: "DM5001",
+            message: format!("verified IR referenced missing local slot {slot}"),
+            span: expression.span,
+        }),
+        TypedExprKind::Negate { value, operator_span } => {
+            let value = evaluate(value, locals)?;
+            value.checked_neg().ok_or_else(|| RuntimeError {
+                code: "DM4001",
+                message: "integer negation overflow".to_owned(),
+                span: *operator_span,
+            })
+        }
+        TypedExprKind::Binary { op, left, right, operator_span } => {
+            let left = evaluate(left, locals)?;
+            let right = evaluate(right, locals)?;
+            let failure = |message: &str| RuntimeError {
+                code: "DM4001",
+                message: message.to_owned(),
+                span: *operator_span,
+            };
+            match op {
+                BinaryOpPublic::Add => left.checked_add(right).ok_or_else(|| failure("integer addition overflow")),
+                BinaryOpPublic::Subtract => left.checked_sub(right).ok_or_else(|| failure("integer subtraction overflow")),
+                BinaryOpPublic::Multiply => left.checked_mul(right).ok_or_else(|| failure("integer multiplication overflow")),
+                BinaryOpPublic::Divide => {
+                    if right == 0 {
+                        Err(RuntimeError { code: "DM4002", message: "division by zero".to_owned(), span: *operator_span })
+                    } else {
+                        left.checked_div(right).ok_or_else(|| failure("integer division overflow"))
+                    }
+                }
+                BinaryOpPublic::Remainder => {
+                    if right == 0 {
+                        Err(RuntimeError { code: "DM4003", message: "remainder by zero".to_owned(), span: *operator_span })
+                    } else {
+                        left.checked_rem(right).ok_or_else(|| failure("integer remainder overflow"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn interpret(program: &TypedProgram) -> Result<i64, RuntimeError> {
+    verify(program).map_err(|message| RuntimeError {
+        code: "DM5001",
+        message,
+        span: program.return_value.span,
+    })?;
+
+    let mut locals = Vec::with_capacity(program.bindings.len());
+    for binding in &program.bindings {
+        let value = evaluate(&binding.value, &locals)?;
+        locals.push(value);
+    }
+    evaluate(&program.return_value, &locals)
+}
+
+pub fn compile(source: &str) -> Result<TypedProgram, Diagnostic> {
+    let tokens = lex(source)?;
+    let parsed = Parser::new(tokens).parse_program()?;
+
+    if parsed.function_name != "main" {
+        return Err(Diagnostic::new(
+            "DM3001",
+            "the only v0.1 function must be named 'main'",
+            Some(parsed.function_name_span),
+        ));
+    }
+
+    let mut names = HashMap::new();
+    let mut bindings = Vec::with_capacity(parsed.bindings.len());
+
+    for binding in parsed.bindings {
+        if names.contains_key(&binding.name) {
+            return Err(Diagnostic::new(
+                "DM3002",
+                format!("duplicate local binding '{}'", binding.name),
+                Some(binding.name_span),
+            ));
+        }
+        let value = resolve_expression(&binding.value, &names)?;
+        let slot = bindings.len();
+        names.insert(binding.name.clone(), slot);
+        bindings.push(TypedBinding {
+            slot,
+            name: binding.name,
+            value,
+            span: binding.span,
+        });
+    }
+
+    let return_value = resolve_expression(&parsed.return_value, &names)?;
+    let program = TypedProgram { bindings, return_value };
+    verify(&program).map_err(|message| {
+        Diagnostic::new("DM5001", format!("internal typed IR verification failed: {message}"), None)
+    })?;
+    Ok(program)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(source: &str) -> Result<i64, String> {
+        let program = compile(source).map_err(|error| error.code.to_owned())?;
+        interpret(&program).map_err(|error| error.code.to_owned())
+    }
+
+    #[test]
+    fn evaluates_basic_program() {
+        assert_eq!(run("fn main() -> i64 { let answer = 40 + 2; return answer; }"), Ok(42));
+    }
+
+    #[test]
+    fn respects_precedence_and_parentheses() {
+        assert_eq!(run("fn main() -> i64 { return (2 + 3) * 4 - 6 / 2; }"), Ok(17));
+    }
+
+    #[test]
+    fn division_truncates_toward_zero() {
+        assert_eq!(run("fn main() -> i64 { return -7 / 3; }"), Ok(-2));
+    }
+
+    #[test]
+    fn remainder_has_dividend_sign() {
+        assert_eq!(run("fn main() -> i64 { return -7 % 3; }"), Ok(-1));
+    }
+
+    #[test]
+    fn rejects_unresolved_names() {
+        assert_eq!(run("fn main() -> i64 { return missing; }"), Err("DM3003".to_owned()));
+    }
+
+    #[test]
+    fn rejects_duplicate_bindings() {
+        assert_eq!(
+            run("fn main() -> i64 { let value = 1; let value = 2; return value; }"),
+            Err("DM3002".to_owned())
+        );
+    }
+
+    #[test]
+    fn rejects_use_before_declaration() {
+        assert_eq!(
+            run("fn main() -> i64 { let first = second; let second = 2; return first; }"),
+            Err("DM3003".to_owned())
+        );
+    }
+
+    #[test]
+    fn reports_missing_return() {
+        let error = compile("fn main() -> i64 { let value = 1; }").unwrap_err();
+        assert_eq!(error.code, "DM2002");
+    }
+
+    #[test]
+    fn reports_overflow() {
+        assert_eq!(
+            run("fn main() -> i64 { let maximum = 9223372036854775807; return maximum + 1; }"),
+            Err("DM4001".to_owned())
+        );
+    }
+
+    #[test]
+    fn reports_division_by_zero() {
+        assert_eq!(
+            run("fn main() -> i64 { return 10 / (3 - 3); }"),
+            Err("DM4002".to_owned())
+        );
+    }
+
+    #[test]
+    fn reports_remainder_by_zero() {
+        assert_eq!(
+            run("fn main() -> i64 { return 10 % 0; }"),
+            Err("DM4003".to_owned())
+        );
+    }
+
+    #[test]
+    fn comments_are_ignored() {
+        assert_eq!(run("// hello\nfn main() -> i64 { return 42; }"), Ok(42));
+    }
+}
