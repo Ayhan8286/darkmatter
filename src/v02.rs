@@ -1878,86 +1878,181 @@ fn evaluate_typed_expression(
     program: &TypedProgram,
     active_frames: usize,
 ) -> Result<RuntimeValue, RuntimeError> {
-    match &expression.kind {
-        TypedExprKind::I64(value) => Ok(RuntimeValue::I64(*value)),
-        TypedExprKind::Bool(value) => Ok(RuntimeValue::Bool(*value)),
-        TypedExprKind::Local(slot) => locals.get(*slot).copied().ok_or_else(|| {
-            runtime_error(
-                "DM5001",
-                format!("verified IR referenced missing local slot {slot}"),
-                expression.span,
-            )
-        }),
-        TypedExprKind::Call {
-            function_index,
-            arguments,
-        } => {
-            let mut values = Vec::with_capacity(arguments.len());
-            for argument in arguments {
-                values.push(evaluate_typed_expression(
-                    argument,
-                    locals,
-                    program,
-                    active_frames,
-                )?);
+    enum Task<'a> {
+        Evaluate(&'a TypedExpr),
+        Negate(Span),
+        Binary(BinaryOp, Span),
+        SelectIf {
+            then_value: &'a TypedExpr,
+            else_value: &'a TypedExpr,
+            expression_span: Span,
+        },
+        Call {
+            function_index: usize,
+            argument_count: usize,
+            call_span: Span,
+        },
+    }
+
+    // Expression traversal uses an explicit heap-backed stack. This keeps
+    // expression depth independent from the bounded function-call stack.
+    let mut tasks = vec![Task::Evaluate(expression)];
+    let mut values = Vec::new();
+
+    while let Some(task) = tasks.pop() {
+        match task {
+            Task::Evaluate(expression) => match &expression.kind {
+                TypedExprKind::I64(value) => values.push(RuntimeValue::I64(*value)),
+                TypedExprKind::Bool(value) => values.push(RuntimeValue::Bool(*value)),
+                TypedExprKind::Local(slot) => {
+                    let value = locals.get(*slot).copied().ok_or_else(|| {
+                        runtime_error(
+                            "DM5001",
+                            format!("verified IR referenced missing local slot {slot}"),
+                            expression.span,
+                        )
+                    })?;
+                    values.push(value);
+                }
+                TypedExprKind::Call {
+                    function_index,
+                    arguments,
+                } => {
+                    tasks.push(Task::Call {
+                        function_index: *function_index,
+                        argument_count: arguments.len(),
+                        call_span: expression.span,
+                    });
+                    for argument in arguments.iter().rev() {
+                        tasks.push(Task::Evaluate(argument));
+                    }
+                }
+                TypedExprKind::Negate {
+                    value,
+                    operator_span,
+                } => {
+                    tasks.push(Task::Negate(*operator_span));
+                    tasks.push(Task::Evaluate(value));
+                }
+                TypedExprKind::Binary {
+                    op,
+                    left,
+                    right,
+                    operator_span,
+                } => {
+                    tasks.push(Task::Binary(*op, *operator_span));
+                    tasks.push(Task::Evaluate(right));
+                    tasks.push(Task::Evaluate(left));
+                }
+                TypedExprKind::If {
+                    condition,
+                    then_value,
+                    else_value,
+                } => {
+                    tasks.push(Task::SelectIf {
+                        then_value,
+                        else_value,
+                        expression_span: expression.span,
+                    });
+                    tasks.push(Task::Evaluate(condition));
+                }
+            },
+            Task::Negate(operator_span) => {
+                let value = values.pop().ok_or_else(|| {
+                    runtime_error(
+                        "DM5001",
+                        "verified IR expression stack underflow during negation",
+                        operator_span,
+                    )
+                })?;
+                let RuntimeValue::I64(value) = value else {
+                    return Err(runtime_error(
+                        "DM5001",
+                        "verified IR unary negation produced a non-i64 value",
+                        operator_span,
+                    ));
+                };
+                let result = value.checked_neg().map(RuntimeValue::I64).ok_or_else(|| {
+                    runtime_error("DM4001", "integer negation overflow", operator_span)
+                })?;
+                values.push(result);
             }
-            execute_function(
-                *function_index,
-                values,
-                expression.span,
-                program,
-                active_frames,
-            )
-        }
-        TypedExprKind::Negate {
-            value,
-            operator_span,
-        } => {
-            let RuntimeValue::I64(value) =
-                evaluate_typed_expression(value, locals, program, active_frames)?
-            else {
-                return Err(runtime_error(
-                    "DM5001",
-                    "verified IR unary negation produced a non-i64 value",
-                    *operator_span,
-                ));
-            };
-            value
-                .checked_neg()
-                .map(RuntimeValue::I64)
-                .ok_or_else(|| runtime_error("DM4001", "integer negation overflow", *operator_span))
-        }
-        TypedExprKind::Binary {
-            op,
-            left,
-            right,
-            operator_span,
-        } => {
-            let left = evaluate_typed_expression(left, locals, program, active_frames)?;
-            let right = evaluate_typed_expression(right, locals, program, active_frames)?;
-            evaluate_binary(*op, left, right, *operator_span)
-        }
-        TypedExprKind::If {
-            condition,
-            then_value,
-            else_value,
-        } => {
-            let RuntimeValue::Bool(condition) =
-                evaluate_typed_expression(condition, locals, program, active_frames)?
-            else {
-                return Err(runtime_error(
-                    "DM5001",
-                    "verified IR conditional condition produced a non-bool value",
-                    expression.span,
-                ));
-            };
-            if condition {
-                evaluate_typed_expression(then_value, locals, program, active_frames)
-            } else {
-                evaluate_typed_expression(else_value, locals, program, active_frames)
+            Task::Binary(op, operator_span) => {
+                let right = values.pop().ok_or_else(|| {
+                    runtime_error(
+                        "DM5001",
+                        "verified IR expression stack underflow at binary right operand",
+                        operator_span,
+                    )
+                })?;
+                let left = values.pop().ok_or_else(|| {
+                    runtime_error(
+                        "DM5001",
+                        "verified IR expression stack underflow at binary left operand",
+                        operator_span,
+                    )
+                })?;
+                values.push(evaluate_binary(op, left, right, operator_span)?);
+            }
+            Task::SelectIf {
+                then_value,
+                else_value,
+                expression_span,
+            } => {
+                let condition = values.pop().ok_or_else(|| {
+                    runtime_error(
+                        "DM5001",
+                        "verified IR expression stack underflow at conditional",
+                        expression_span,
+                    )
+                })?;
+                let RuntimeValue::Bool(condition) = condition else {
+                    return Err(runtime_error(
+                        "DM5001",
+                        "verified IR conditional condition produced a non-bool value",
+                        expression_span,
+                    ));
+                };
+                tasks.push(Task::Evaluate(if condition {
+                    then_value
+                } else {
+                    else_value
+                }));
+            }
+            Task::Call {
+                function_index,
+                argument_count,
+                call_span,
+            } => {
+                if values.len() < argument_count {
+                    return Err(runtime_error(
+                        "DM5001",
+                        "verified IR expression stack underflow at function call",
+                        call_span,
+                    ));
+                }
+                let arguments = values.split_off(values.len() - argument_count);
+                let result =
+                    execute_function(function_index, arguments, call_span, program, active_frames)?;
+                values.push(result);
             }
         }
     }
+
+    if values.len() != 1 {
+        return Err(runtime_error(
+            "DM5001",
+            "verified IR expression left an invalid number of runtime values",
+            expression.span,
+        ));
+    }
+    values.pop().ok_or_else(|| {
+        runtime_error(
+            "DM5001",
+            "verified IR expression produced no runtime value",
+            expression.span,
+        )
+    })
 }
 
 fn evaluate_binary(
@@ -2174,6 +2269,27 @@ mod interpreter_tests {
         let error = interpret(&program).unwrap_err();
         assert_eq!(error.code, "DM4004");
         assert_eq!(&source[error.span.start..error.span.end], "recurse(n + 1)");
+    }
+
+    #[test]
+    fn deeply_nested_call_arguments_do_not_expand_the_host_expression_stack() {
+        let wrapper_count = 64usize;
+        let wrappers = (0..wrapper_count)
+            .map(|index| format!("fn wrap{index}(value: i64) -> i64 {{ return value; }}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let nested_calls = (0..wrapper_count)
+            .rev()
+            .fold("recurse(n + 1)".to_owned(), |expression, index| {
+                format!("wrap{index}({expression})")
+            });
+        let source = format!(
+            "fn recurse(n: i64) -> i64 {{ return {nested_calls}; }} \
+             fn main() -> i64 {{ return recurse(0); }} {wrappers}"
+        );
+        let program = compile(&source).unwrap();
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(error.code, "DM4004");
     }
 
     #[test]
