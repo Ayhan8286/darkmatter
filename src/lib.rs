@@ -68,13 +68,26 @@ const MAX_SOURCE_BYTES: usize = 1_048_576;
 const MAX_TOKENS: usize = 65_536;
 const MAX_EXPRESSION_NESTING: usize = 128;
 const MAX_EXPRESSION_NODES: usize = 512;
+const MAX_DIAGNOSTICS: usize = 64;
+
+fn push_diagnostic(diagnostics: &mut Vec<Diagnostic>, diagnostic: Diagnostic) {
+    if diagnostics.len() < MAX_DIAGNOSTICS {
+        diagnostics.push(diagnostic);
+    } else if diagnostics.len() == MAX_DIAGNOSTICS {
+        diagnostics.push(Diagnostic::new(
+            "DM9001",
+            format!("diagnostic limit ({MAX_DIAGNOSTICS}) reached; further errors suppressed"),
+            diagnostic.span,
+        ));
+    }
+}
 
 fn lex(source: &str) -> (Vec<Token>, Vec<Diagnostic>) {
     let mut chars = source.char_indices().peekable();
     let mut tokens = Vec::new();
     let mut diagnostics = Vec::new();
     if source.len() > MAX_SOURCE_BYTES {
-        diagnostics.push(Diagnostic::new("DM1003", format!("source file exceeds the {} byte limit", MAX_SOURCE_BYTES), Some(Span { start: 0, end: 1 })));
+        push_diagnostic(&mut diagnostics, Diagnostic::new("DM1003", format!("source file exceeds the {} byte limit", MAX_SOURCE_BYTES), Some(Span { start: 0, end: 1 })));
         return (tokens, diagnostics);
     }
     while let Some((start, ch)) = chars.next() {
@@ -105,7 +118,7 @@ fn lex(source: &str) -> (Vec<Token>, Vec<Diagnostic>) {
             let text = &source[start..end];
             match text.parse::<i64>() {
                 Ok(value) => tokens.push(Token { kind: TokenKind::Integer(value), span: Span { start, end } }),
-                Err(_) => diagnostics.push(Diagnostic::new("DM1002", format!("integer literal is outside the supported i64 literal range: {text}"), Some(Span { start, end }))),
+                Err(_) => push_diagnostic(&mut diagnostics, Diagnostic::new("DM1002", format!("integer literal is outside the supported i64 literal range: {text}"), Some(Span { start, end }))),
             }
         } else {
             let (kind, end) = match ch {
@@ -119,10 +132,10 @@ fn lex(source: &str) -> (Vec<Token>, Vec<Diagnostic>) {
                 _ => (None, start + ch.len_utf8()),
             };
             if let Some(kind) = kind { tokens.push(Token { kind, span: Span { start, end } }); }
-            else { diagnostics.push(Diagnostic::new("DM1001", format!("invalid character {ch:?}"), Some(Span { start, end }))); }
+            else { push_diagnostic(&mut diagnostics, Diagnostic::new("DM1001", format!("invalid character {ch:?}"), Some(Span { start, end }))); }
         }
         if tokens.len() > MAX_TOKENS {
-            diagnostics.push(Diagnostic::new("DM1004", format!("source exceeds the {MAX_TOKENS} token limit"), Some(Span { start, end: source.len() })));
+            push_diagnostic(&mut diagnostics, Diagnostic::new("DM1004", format!("source exceeds the {MAX_TOKENS} token limit"), Some(Span { start, end: source.len() })));
             tokens.clear();
             break;
         }
@@ -263,7 +276,7 @@ impl Parser {
             match self.parse_let() {
                 Ok(binding) => bindings.push(binding),
                 Err(error) => {
-                    self.diagnostics.push(error);
+                    push_diagnostic(&mut self.diagnostics, error);
                     self.synchronize_statement();
                 }
             }
@@ -650,13 +663,13 @@ pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>
     };
     let mut diagnostics = Vec::new();
     if parsed.function_name != "main" {
-        diagnostics.push(Diagnostic::new("DM3001", "the only v0.1 function must be named 'main'", Some(parsed.function_name_span)));
+        push_diagnostic(&mut diagnostics, Diagnostic::new("DM3001", "the only v0.1 function must be named 'main'", Some(parsed.function_name_span)));
     }
     let mut names = HashMap::new();
     let mut bindings = Vec::with_capacity(parsed.bindings.len());
     for binding in parsed.bindings {
         if names.contains_key(&binding.name) {
-            diagnostics.push(Diagnostic::new("DM3002", format!("duplicate local binding '{}'", binding.name), Some(binding.name_span)));
+            push_diagnostic(&mut diagnostics, Diagnostic::new("DM3002", format!("duplicate local binding '{}'", binding.name), Some(binding.name_span)));
             continue;
         }
         match resolve_expression(&binding.value, &names) {
@@ -665,12 +678,12 @@ pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>
                 names.insert(binding.name.clone(), slot);
                 bindings.push(TypedBinding { slot, name: binding.name, value, span: binding.span });
             }
-            Err(error) => diagnostics.push(error),
+            Err(error) => push_diagnostic(&mut diagnostics, error),
         }
     }
     let return_value = match resolve_expression(&parsed.return_value, &names) {
         Ok(value) => value,
-        Err(error) => { diagnostics.push(error); return Err(diagnostics); }
+        Err(error) => { push_diagnostic(&mut diagnostics, error); return Err(diagnostics); }
     };
     if !diagnostics.is_empty() { return Err(diagnostics); }
     let program = TypedProgram { bindings, return_value };
@@ -711,6 +724,14 @@ mod tests {
         assert_eq!(errors.len(), 2);
         assert!(errors.iter().all(|error| error.code == "DM2001"));
         assert!(errors[0].span.unwrap().start < errors[1].span.unwrap().start);
+    }
+
+    #[test]
+    fn caps_diagnostic_count_and_reports_suppression() {
+        let source = format!("fn main() -> i64 {{ return {}; }}", "@".repeat(100));
+        let errors = compile_diagnostics(&source).unwrap_err();
+        assert_eq!(errors.len(), MAX_DIAGNOSTICS + 1);
+        assert_eq!(errors.last().unwrap().code, "DM9001");
     }
 
     #[test]
