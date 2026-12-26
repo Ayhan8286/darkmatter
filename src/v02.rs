@@ -1536,7 +1536,7 @@ mod semantic_tests {
             "DM3005"
         );
         assert_eq!(
-            run_compile("fn main(a: i64, a: i64) -> i64 { return a; }").unwrap_err(),
+            run_compile("fn helper(a: i64, a: i64) -> i64 { return a; } fn main() -> i64 { return 0; }").unwrap_err(),
             "DM3006"
         );
     }
@@ -1548,7 +1548,7 @@ mod semantic_tests {
             "DM3002"
         );
         assert_eq!(
-            run_compile("fn main(x: i64) -> i64 { let x = 2; return x; }").unwrap_err(),
+            run_compile("fn helper(x: i64) -> i64 { let x = 2; return x; } fn main() -> i64 { return 0; }").unwrap_err(),
             "DM3006"
         );
     }
