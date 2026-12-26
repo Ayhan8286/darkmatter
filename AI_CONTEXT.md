@@ -237,3 +237,13 @@ This section supersedes the earlier 10A–10E "next task" notes.
 - ADR 0003 remains accepted: Rust compiler host, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
 
 Always inspect live repository, issue #15, PR #21, and latest CI before continuing. The local container lacks Rust/Cargo; do not claim local Rust tests.
+
+
+## 10G. v0.2 conformance matrix and test expansion (2026-12-26)
+
+- PR #22 merged as `772b90cd92a0b5762b1b1602c8e3ade5751f0ef3`; CI run #190 passed 108 library tests, 7 CLI tests, 3 integration tests, formatting, Clippy, and CLI smoke checks.
+- Added exact-span tests for first/later function argument type mismatches; runtime coverage for all ordered comparisons and boolean equality/inequality; and independent verifier rejection tests for parameter/local resource limits, malformed call targets/argument types, function return signature mismatch, and conditional type invariants.
+- PR #23 merged as `11e86e1b70245eb737d3d037db445f7697239efa`; CI run #192 passed.
+- New normative audit artifact: `spec/V0.2_CONFORMANCE_MATRIX.md`. It maps requirements to test names and marks known gaps rather than claiming full conformance.
+- Issue #15 remains open. Next priorities: v0.2-specific lexical/UTF-8/CRLF/tab/source-span tests; diagnostic accumulation and the 64 + DM9001 cap; inherited v0.1 arithmetic edge cases in the v0.2 interpreter; successful 256-frame boundary; verifier total-node limit and remaining malformed-IR invariants.
+- Do not start native code generation or close issue #15 until the matrix is satisfied. Preserve ADR 0003 and frozen v0.1.
