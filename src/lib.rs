@@ -662,6 +662,45 @@ mod tests {
     }
 
     #[test]
+    fn reports_multiple_independent_lexical_errors() {
+        let errors = compile_diagnostics("fn main() -> i64 { return @ + #; }").unwrap_err();
+        assert_eq!(errors.len(), 2);
+        assert_eq!(errors[0].code, "DM1001");
+        assert_eq!(errors[1].code, "DM1001");
+        assert!(errors[0].span.unwrap().start < errors[1].span.unwrap().start);
+    }
+
+    #[test]
+    fn reports_multiple_independent_semantic_errors() {
+        let errors = compile_diagnostics("fn main() -> i64 { let first = missing; let second = absent; return 0; }").unwrap_err();
+        assert_eq!(errors.len(), 2);
+        assert!(errors.iter().all(|error| error.code == "DM3003"));
+    }
+
+    #[test]
+    fn rejects_source_larger_than_documented_limit() {
+        let source = format!("{}"," ".repeat(MAX_SOURCE_BYTES + 1));
+        let errors = compile_diagnostics(&source).unwrap_err();
+        assert_eq!(errors[0].code, "DM1003");
+    }
+
+    #[test]
+    fn rejects_token_count_larger_than_documented_limit() {
+        let source = format!("fn main() -> i64 {{ return {}; }}", "1+".repeat(MAX_TOKENS / 2));
+        let errors = compile_diagnostics(&source).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "DM1004"));
+    }
+
+    #[test]
+    fn rejects_excessive_parenthesis_nesting_at_configured_limit() {
+        let depth = MAX_EXPRESSION_NESTING + 1;
+        let source = format!("fn main() -> i64 {{ return {}1{}; }}", "(".repeat(depth), ")".repeat(depth));
+        let errors = compile_diagnostics(&source).unwrap_err();
+        assert_eq!(errors[0].code, "DM2001");
+        assert!(errors[0].message.contains("nesting limit"));
+    }
+
+    #[test]
     fn evaluates_basic_program() {
         assert_eq!(
             run("fn main() -> i64 { let answer = 40 + 2; return answer; }"),
