@@ -51,6 +51,10 @@ The intended ecosystem includes:
 └── README.md
 ```
 
+## AI continuity and project handoff
+
+This repository is designed to be portable across ChatGPT chats and other AI models. Any assistant must begin with [AI_CONTEXT.md](AI_CONTEXT.md) and follow [AGENTS.md](AGENTS.md). The verified state and session handoff live in [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) and [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md). A copy/paste [new-chat starter prompt](docs/SESSION_STARTER_PROMPT.md) is available for models without repository context.
+
 ## Current priorities
 
 1. Define product boundaries and non-goals.
