@@ -870,7 +870,11 @@ mod tests {
             }],
             return_value: invalid_local,
         };
-        assert!(verify(&program).unwrap_err().contains("unavailable local slot"));
+        assert!(
+            verify(&program)
+                .unwrap_err()
+                .contains("unavailable local slot")
+        );
     }
 
     #[test]
@@ -892,5 +896,4 @@ mod tests {
         };
         assert!(verify(&program).unwrap_err().contains("contiguous"));
     }
-
 }
