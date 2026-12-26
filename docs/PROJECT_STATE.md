@@ -4,7 +4,7 @@
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -271,3 +271,18 @@ New audit artifact: `spec/V0.2_CONFORMANCE_MATRIX.md`. It maps normative v0.2 re
 - Full exact diagnostic code/phase/primary-span matrix.
 
 Do not close issue #15 or begin native code generation until the matrix gaps are resolved with tests or an explicit owner-approved specification clarification.
+
+
+## 17. 2026-12-26 — v0.2 lexical/runtime/resource edge cases
+
+**PR #24:** https://github.com/Ayhan8286/darkmatter/pull/24 — merged as `35d8a484fabed596d2892e3836e226ec538ac8db`.  
+**PR CI run #200:** https://github.com/Ayhan8286/darkmatter/actions/runs/51946777706 — passed formatting, Clippy with warnings denied, 113 library tests, 7 CLI tests, 3 integration tests, and CLI smoke checks.
+
+Added v0.2-specific coverage:
+- UTF-8 byte spans for invalid non-ASCII source characters; CRLF, tabs, and Unicode line comments.
+- Lexical diagnostic cap: exactly 64 lexical diagnostics plus one DM9001 suppression notice.
+- Inherited checked-i64 cases: min-i64 divided/remaindered by -1, subtraction and multiplication overflow, and signed quotient/remainder.
+- Exact 256-active-frame successful boundary and failure on the next call.
+- Independent typed-IR total expression-node limit rejection while staying within expression-depth limits.
+
+The matrix `spec/V0.2_CONFORMANCE_MATRIX.md` has been updated. Issue #15 remains open. Remaining highest-priority gap is bounded parser/semantic diagnostic accumulation under the frozen 64 + DM9001 contract, followed by malformed parser-input/span coverage and remaining malformed-IR invariants.
