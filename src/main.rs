@@ -101,5 +101,3 @@ fn main() -> ExitCode {
         _ => ExitCode::from(2),
     }
 }
-##[group]Run cargo clippy --all-targets --all-features -- -D warnings
-[36;1mcargo clippy --all-targets --all-features -- -D warnings[0m
