@@ -1133,13 +1133,14 @@ fn resolve_typed_expression(
                     expression.span,
                 ));
             }
+            let result_type = then_value.ty;
             (
                 TypedExprKind::If {
                     condition: Box::new(condition),
                     then_value: Box::new(then_value),
                     else_value: Box::new(else_value),
                 },
-                then_value.ty,
+                result_type,
             )
         }
     };
