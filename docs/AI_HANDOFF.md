@@ -59,8 +59,8 @@ The initial implementation uses no third-party Rust dependencies and is a single
 
 ## 6. Latest verified CI
 
-GitHub Actions run #38:
-https://github.com/Ayhan8286/darkmatter/actions/runs/51923454241
+GitHub Actions run #45:
+https://github.com/Ayhan8286/darkmatter/actions/runs/51923622866
 
 On pinned Rust 1.101.0:
 - Formatting check passed.
