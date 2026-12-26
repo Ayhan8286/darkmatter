@@ -1478,4 +1478,29 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn rejects_unsupported_control_flow_and_mutability_syntax() {
+        let cases = [
+            "fn main() -> i64 { if 1 { return 1; } return 0; }",
+            "fn main() -> i64 { while 1 { return 1; } return 0; }",
+            "fn main() -> i64 { let mut value = 1; return value; }",
+        ];
+
+        for source in cases {
+            let errors = compile_diagnostics(source).unwrap_err();
+            assert!(
+                errors.iter().any(|error| error.code == "DM2001"),
+                "expected a syntax diagnostic for unsupported source: {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn boolean_words_are_not_literals_in_v0_1() {
+        let source = "fn main() -> i64 { return true; }";
+        let error = compile(source).unwrap_err();
+        assert_eq!(error.code, "DM3003");
+    }
+
 }
