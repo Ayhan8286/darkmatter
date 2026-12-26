@@ -162,3 +162,12 @@ The bootstrap design defines Rust Stage 0, DM-LANG Stage 1, and Stage 2 self-reb
 ### Exact next action
 
 Owner review of spec/V0.2_PROPOSAL.md. After approval/revision, write a normative v0.2 language specification and grammar, then create one tightly scoped implementation issue. Do not begin implementation before that review.
+## 13. 2026-12-26 — v0.2 specification and grammar drafts
+
+Created:
+- spec/V0.2_LANGUAGE_SPEC_DRAFT.md
+- spec/V0.2_GRAMMAR_DRAFT.ebnf.md
+
+These drafts expand the initial proposal into a concrete semantic and syntax contract for review. They define multiple functions, typed parameters/calls, i64/bool, comparisons, if/else expression branches, left-to-right evaluation, direct recursion, call-depth limit, typed IR/verifier requirements, and explicit language-version selection. The proposed call-depth limit is 256 active frames with structured runtime error DM4004.
+
+Both files remain explicitly proposed, non-normative, and unfrozen. No source code was changed. v0.1 remains frozen and is still the default version during transition. Diagnostic-code allocation and implementation resource limits need final review. Do not implement until the owner accepts the scope and drafts are finalized.
