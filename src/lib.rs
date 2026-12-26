@@ -1502,5 +1502,4 @@ mod tests {
         let error = compile(source).unwrap_err();
         assert_eq!(error.code, "DM3003");
     }
-
 }
