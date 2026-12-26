@@ -3,8 +3,8 @@
 **Last verified:** 2026-12-26  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** Language specification and compiler implementation  
-**Implementation status:** Architecture and language specification are documented. Compiler source code has not yet been implemented or tested.
+**Current stage:** First compiler implementation (DM-LANG-0.1)  
+**Implementation status:** A minimal Rust compiler and reference interpreter exist. The first 20 unit tests passed in GitHub Actions; final pinned-toolchain/CLI smoke validation is in progress.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -23,103 +23,91 @@ Authoritative records:
 - `docs/TECHNOLOGY_DECISION_BRIEF.md`
 - `docs/COMPILER_BLUEPRINT.md`
 
-## 2. Language specification status
+## 2. Normative language specification
 
 **Specification:** DM-LANG-0.1  
 **Primary file:** `spec/V0.1_LANGUAGE_SPEC.md`  
 **Grammar extract:** `spec/V0.1_GRAMMAR.ebnf.md`  
 **Status:** Draft for implementation; normative for the defined v0.1 subset.
 
-Defined subset:
-- One UTF-8 source file and exactly one `fn main() -> i64`.
-- ASCII identifiers, reserved keywords, decimal integer literals, whitespace, and line comments.
-- Immutable local `let` bindings with inferred `i64` type.
-- Integer literals, variable references, parentheses, unary negation, and `+`, `-`, `*`, `/`, `%`.
-- Explicit precedence and left associativity.
-- Sequential name visibility and no shadowing.
-- Checked signed 64-bit arithmetic, truncating division, and defined remainder behavior.
-- Compile-time/runtime diagnostic categories and source-span rules.
-- Valid, invalid, and runtime-error conformance examples.
+The subset defines one `fn main() -> i64`, one UTF-8 source file, ASCII identifiers, decimal integer literals, line comments, immutable `let` bindings, i64 expressions, parentheses, unary negation, arithmetic operators, sequential name visibility, no shadowing, checked arithmetic, division/remainder behavior, diagnostic categories, source spans, and conformance examples.
 
-Not specified or supported in v0.1: multiple functions/modules, parameters, booleans, strings, floats, mutation, assignment, conditionals, loops, generics, heap/memory model, concurrency, async, FFI, macros, ABI, or package system.
+Features outside the specification are unsupported: multiple functions/modules, parameters, booleans, strings, floats, assignment, mutation, conditionals, loops, generics, heap/memory model, concurrency, async, FFI, macros, ABI, and package system.
 
-## 3. Verified repository documents
+## 3. Implemented source tree
 
-Core context and governance:
-- `README.md`
-- `AI_CONTEXT.md`
-- `AGENTS.md`
-- `CONTRIBUTING.md`
-- `SECURITY.md`
+- `Cargo.toml` — Rust crate manifest; no third-party dependencies.
+- `rust-toolchain.toml` — pins Rust 1.101.0.
+- `src/lib.rs` — lexer, parser, AST, name resolution, typed IR, verifier, interpreter, and unit tests.
+- `src/main.rs` — `dm check` and `dm run` CLI.
+- `examples/hello.dm` — first executable example.
+- `.github/workflows/ci.yml` — formatting, Clippy, test, and CLI smoke checks.
 
-Architecture and requirements:
-- `docs/ARCHITECTURE.md`
-- `docs/REQUIREMENTS.md`
-- `docs/TECHNOLOGY_EVALUATION.md`
-- `docs/TECHNOLOGY_DECISION_BRIEF.md`
-- `docs/COMPILER_BLUEPRINT.md`
-- `docs/DEFINITION_OF_DONE.md`
+The implementation is intentionally a single crate for now; split modules/crates when there is a concrete dependency, testing, or reuse benefit.
 
-Continuity:
-- `docs/PROJECT_STATE.md`
-- `docs/AI_HANDOFF.md`
-- `docs/SESSION_STARTER_PROMPT.md`
+## 4. Verified test evidence
 
-Specification and decisions:
-- `spec/LANGUAGE_DESIGN.md`
-- `spec/V0.1_LANGUAGE_SPEC.md`
-- `spec/V0.1_GRAMMAR.ebnf.md`
-- `decisions/0001-ecosystem-not-just-language.md`
-- `decisions/0002-technology-selection-requires-evidence.md`
-- `decisions/0003-rust-compiler-core-and-semantic-ir.md`
+GitHub Actions run #11:
+https://github.com/Ayhan8286/darkmatter/actions/runs/51922884315
 
-## 4. Not yet implemented
+Observed results:
+- `cargo fmt --all -- --check`: passed.
+- `cargo clippy --all-targets --all-features -- -D warnings`: passed.
+- `cargo test --all-targets`: 20 passed, 0 failed.
 
-As of this verification:
-- No Rust workspace or compiler source code.
-- No lexer, parser, AST, semantic checker, typed IR implementation, or IR verifier.
-- No reference interpreter.
-- No CLI.
-- No automated conformance tests or CI workflow.
-- No native or WebAssembly backend.
-- No runtime/SDK, package manager, Studio, or agent runtime.
+The subsequent toolchain pin to Rust 1.101.0 and CLI smoke-test addition require their own final CI confirmation before being treated as verified on the latest commit.
 
-Do not claim otherwise until code exists and reproducible checks pass.
+## 5. Current implementation capabilities
 
-## 5. Active work and tracking
+- Tokenizes v0.1 source and retains UTF-8 byte spans.
+- Parses the single-entry-function grammar and arithmetic expressions.
+- Validates the required `main` entry point.
+- Resolves local names sequentially and rejects duplicate/unresolved/forward references.
+- Lowers valid programs to typed i64 IR.
+- Independently verifies local slot availability and IR type/slot invariants.
+- Interprets verified IR with checked i64 arithmetic.
+- Reports compile-time and runtime diagnostic codes.
+- CLI can check and run one source file.
 
-- Issue #1: compiler foundation evaluation — partially completed by ADR 0003; backend details remain deferred and should be tracked separately if needed.
-- Issue #2: define first language subset and semantics — completed and closed after committing DM-LANG-0.1.
-- Next engineering task: implement the Rust compiler vertical slice against DM-LANG-0.1 (Issue #3: https://github.com/Ayhan8286/darkmatter/issues/3).
+## 6. Known limitations and not yet implemented
 
-## 6. Known environment limitation
+- The parser currently reports the first compile-time error rather than accumulating multiple diagnostics.
+- No formatter, language server, REPL, project manifest, multi-file compilation, or package manager.
+- No native LLVM backend or WebAssembly backend.
+- No runtime/SDK beyond the reference interpreter.
+- No memory/ownership/GC model, concurrency, async, FFI, macros, generics, or advanced type system.
+- No AI-agent runtime or Studio.
+- License remains undecided.
+- No external dependencies are used by the initial compiler crate.
 
-The current assistant's execution container does not have `rustc` or `cargo` installed. No Rust build or test can honestly be reported from this environment. Use a Rust-enabled CI runner or developer machine to validate the first implementation. Record exact commands and outputs.
+Do not claim support for any feature outside DM-LANG-0.1.
 
-## 7. Session log
+## 7. Tracking
 
-### 2026-12-26 — Compiler foundation
-- Accepted Rust compiler/core, owned typed IR, and permanent reference interpreter in ADR 0003.
-- Added technology comparison and compiler blueprint.
+- Issue #1: compiler foundation evaluation — initial core decisions accepted in ADR 0003; backend choices remain intentionally deferred.
+- Issue #2: define the first language subset — completed and closed.
+- Issue #3: implement the Rust compiler vertical slice — active; implementation and initial tests exist, final CI confirmation and review remain.
 
-### 2026-12-26 — DM-LANG-0.1 specification
-- Added normative v0.1 language subset and grammar extract.
-- Defined syntax, type/name rules, checked arithmetic, diagnostics, source spans, and conformance examples.
-- No compiler code or tests have yet been implemented.
+## 8. Environment and validation
 
-## 8. Exact next action
+The assistant's local container does not have `rustc` or `cargo`. Validation is performed through the repository's GitHub Actions runner. Report only actual run results, not assumed local execution.
 
-Tracking issue: https://github.com/Ayhan8286/darkmatter/issues/3
+## 9. Session log
 
-Create the initial Rust workspace and implement the v0.1 frontend and execution path in small tested increments:
-1. Source/span and diagnostic types.
-2. Lexer.
-3. Parser and AST.
-4. Semantic validation/name resolution.
-5. Typed IR and verifier.
-6. Reference interpreter.
-7. CLI.
-8. Conformance and end-to-end tests.
-9. CI on a pinned stable Rust toolchain.
+### 2026-12-26 — DM-LANG-0.1
+- Added normative language subset and grammar.
+- Defined lexical, syntax, name, type, arithmetic, diagnostic, and source-span rules.
 
-Keep implementation behavior aligned with `spec/V0.1_LANGUAGE_SPEC.md`. If implementation reveals ambiguity, update the specification before coding around the ambiguity.
+### 2026-12-26 — First compiler implementation
+- Added Rust crate, lexer, parser, semantic name resolution, typed IR, IR verifier, reference interpreter, CLI, and example.
+- Added tests for arithmetic, precedence, name errors, overflow, division/remainder behavior, minimum i64, parser errors, and invalid IR.
+- GitHub Actions run #11 passed formatting, Clippy, and 20 tests.
+- Pinned toolchain to Rust 1.101.0 and added CLI smoke checks; final validation pending.
+
+## 10. Exact next actions
+
+1. Confirm CI passes on the latest pinned-toolchain commit with CLI smoke tests.
+2. Review the compiler against every DM-LANG-0.1 conformance example and add any missing tests.
+3. Improve diagnostics and parser robustness without changing specified semantics.
+4. Then consider modularizing the crate if clear boundaries improve maintainability.
+5. Update this file, the handoff, and roadmap with exact evidence.
