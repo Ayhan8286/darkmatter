@@ -111,6 +111,36 @@ pub enum ExprKind {
     },
 }
 
+fn expression_exceeds_depth(root: &Expr) -> bool {
+    let mut pending = vec![(root, 1usize)];
+    while let Some((expression, depth)) = pending.pop() {
+        if depth > MAX_NESTING {
+            return true;
+        }
+        match &expression.kind {
+            ExprKind::Call { arguments, .. } => {
+                pending.extend(arguments.iter().map(|argument| (argument, depth + 1)));
+            }
+            ExprKind::Negate { value, .. } => pending.push((value, depth + 1)),
+            ExprKind::Binary { left, right, .. } => {
+                pending.push((left, depth + 1));
+                pending.push((right, depth + 1));
+            }
+            ExprKind::If {
+                condition,
+                then_value,
+                else_value,
+            } => {
+                pending.push((condition, depth + 1));
+                pending.push((then_value, depth + 1));
+                pending.push((else_value, depth + 1));
+            }
+            ExprKind::Integer(_) | ExprKind::Boolean(_) | ExprKind::Name(_) => {}
+        }
+    }
+    false
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TokenKind {
     Fn,
@@ -527,6 +557,13 @@ impl Parser {
         self.nesting += 1;
         let result = self.parse_expression_inner(min_binding_power);
         self.nesting -= 1;
+        if let Ok(expression) = &result {
+            if expression_exceeds_depth(expression) {
+                return Err(self.limit_error(format!(
+                    "expression tree depth limit ({MAX_NESTING}) exceeded"
+                )));
+            }
+        }
         result
     }
 
@@ -850,6 +887,17 @@ mod tests {
             .join(" + ");
         let rejected = format!("fn main() -> i64 {{ return {over_limit}; }}");
         assert_eq!(parse(&rejected).unwrap_err()[0].code, "DM1005");
+    }
+
+    #[test]
+    fn rejects_expression_depth_combined_across_precedence_levels() {
+        let expression = format!(
+            "{}{}",
+            "1 + ".repeat(MAX_NESTING / 2),
+            format!("{}1", "1 * ".repeat(MAX_NESTING / 2))
+        );
+        let source = format!("fn main() -> i64 {{ return {expression}; }}");
+        assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
     }
 
     #[test]
