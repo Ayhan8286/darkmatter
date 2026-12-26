@@ -1,7 +1,7 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-26  
-**Current stage:** First Rust compiler vertical slice complete  
+**Current stage:** Diagnostics hardening implementation in progress on PR #5  
 **Active task:** Harden diagnostics and parser error recovery  
 **Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/4
 
@@ -49,7 +49,7 @@ Do not add parameters, multiple functions, booleans, strings, mutation, loops, c
 Repository files:
 - `Cargo.toml`, `Cargo.lock`
 - `rust-toolchain.toml` (Rust 1.101.0)
-- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 27 unit tests)
+- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 40 unit tests)
 - `src/main.rs` (CLI)
 - `examples/hello.dm`
 - `tests/conformance.rs` and 10 fixture files
@@ -83,7 +83,17 @@ Improve compiler diagnostics and parser error recovery without changing DM-LANG-
 6. Add tests for multiple independent errors, unexpected EOF, malformed tokens, Unicode spans, and resource limits.
 7. Run format, Clippy, tests, and CLI smoke checks in CI.
 
-## 8. Open decisions intentionally deferred
+## 8. Current diagnostics hardening branch
+
+- Branch: `compiler/diagnostic-recovery`
+- PR: https://github.com/Ayhan8286/darkmatter/pull/5
+- New API: `compile_diagnostics` returns a vector of diagnostics; existing `compile` remains source-compatible and returns the first diagnostic.
+- Lexer aggregation, statement-level `let` recovery, semantic aggregation, CLI multi-error output, and resource limits have been implemented in the branch.
+- Resource limits currently encoded in implementation: 1 MiB source, 65,536 tokens, 128 nested parentheses, 512 expression nodes, and 64 diagnostics plus one suppression notice.
+- Added tests for multiple lexical, syntax, and semantic errors, unexpected EOF without cascading diagnostics, duplicate-plus-unresolved diagnostics in one binding, UTF-8 spans, a diagnostic cap, and resource limits. The branch contains 40 unit tests and the existing 3 integration tests; execution is pending.
+- **CI is pending/unobserved.** No Rust compiler is installed in the working environment, and the GitHub connector currently returns no workflow runs or commit statuses for the PR head. Do not claim the branch compiles or tests pass until a GitHub Actions run confirms it.
+
+## 9. Open decisions intentionally deferred
 
 - LLVM binding/version and native backend.
 - WebAssembly backend and runtime.
@@ -95,7 +105,7 @@ Improve compiler diagnostics and parser error recovery without changing DM-LANG-
 
 Do not expand the diagnostics task to solve these.
 
-## 9. Session completion checklist
+## 10. Session completion checklist
 
 At the end of meaningful work:
 - State exactly what changed.
@@ -108,7 +118,7 @@ At the end of meaningful work:
 - State the exact next action.
 - Never claim an unrun test passed.
 
-## 10. Handoff template
+## 11. Handoff template
 
 ### YYYY-MM-DD — Session summary
 - **Agent/model:** [name if known]

@@ -3,7 +3,7 @@
 **Last verified:** 2026-12-26  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** First compiler vertical slice complete; diagnostics hardening next  
+**Current stage:** Diagnostics hardening implementation in progress on PR #5  
 **Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. The latest verified GitHub Actions run passed formatting, Clippy, 27 unit tests, 3 conformance integration tests, and CLI smoke checks.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
@@ -80,7 +80,7 @@ This is the latest verified implementation result at the time of this snapshot.
 
 ## 6. Known limitations and not yet implemented
 
-- The compiler currently reports the first compile-time error rather than recovering and aggregating multiple independent diagnostics.
+- The diagnostics-hardening branch adds multi-error reporting and bounded statement-level parser recovery; it is not yet merged or CI-verified.
 - No formatter, language server, REPL, project manifest, multi-file compilation, or package manager.
 - No native LLVM backend or WebAssembly backend.
 - No runtime/SDK beyond the reference interpreter.
@@ -98,7 +98,23 @@ Do not claim support for any feature outside DM-LANG-0.1.
 - Issue #3: implement the Rust compiler vertical slice — closed; initial compiler, conformance fixtures, and CI verified.
 - Issue #4: harden compiler diagnostics and parser error recovery — active.
 
-## 8. Session log
+## 8. Diagnostics hardening work in progress
+
+Branch: `compiler/diagnostic-recovery`  
+Pull request: https://github.com/Ayhan8286/darkmatter/pull/5
+
+Implemented in the PR branch (not yet CI-verified):
+- Added `compile_diagnostics`, preserving the existing `compile` single-diagnostic compatibility API.
+- Lexer now collects independent invalid-character and out-of-range-literal diagnostics.
+- Parser recovers from malformed `let` statements at semicolon, next statement, return, block-close, or EOF boundaries.
+- Semantic analysis collects independent errors from separate bindings.
+- CLI prints all diagnostics returned by the new API.
+- Added explicit implementation limits: 1 MiB source, 65,536 tokens, 128 parenthesis nesting levels, 512 expression nodes, and 64 diagnostics plus a suppression notice.
+- Added tests for lexical/syntax/semantic aggregation, unexpected EOF without cascades, duplicate-plus-unresolved errors in one binding, UTF-8 byte spans, diagnostic caps, and resource limits. The branch currently contains 40 unit tests plus the existing 3 integration tests; this is a test inventory, not a passing test result.
+
+**Validation status:** pending. The local environment has no Rust toolchain. GitHub currently reports no Actions runs or commit statuses for the PR head, despite the workflow being configured for pushes and pull requests. Do not treat the prior run #45 as validation of this branch.
+
+## 9. Session log
 
 ### 2026-12-26 — DM-LANG-0.1
 - Added normative language subset and grammar.
@@ -112,12 +128,10 @@ Do not claim support for any feature outside DM-LANG-0.1.
 - Added GitHub Actions for formatting, Clippy, tests, and CLI smoke checks.
 - GitHub Actions run #45 passed all checks.
 
-## 9. Exact next action
+## 10. Exact next action
 
-Continue issue #4: https://github.com/Ayhan8286/darkmatter/issues/4
-1. Review diagnostic code consistency and exact source-span behavior.
-2. Design bounded parser recovery and multi-diagnostic reporting.
-3. Decide whether to change the compile API to return a diagnostic collection.
-4. Add tests for independent errors, cascading-error suppression, unexpected EOF, malformed tokens, and resource limits.
-5. Keep DM-LANG-0.1 semantics unchanged unless the specification is deliberately revised.
-6. Update project state and handoff with exact CI evidence.
+Continue PR #5 and issue #4: https://github.com/Ayhan8286/darkmatter/pull/5 and https://github.com/Ayhan8286/darkmatter/issues/4
+1. Obtain a GitHub Actions run for PR #5; if pushes from the connected GitHub integration do not trigger workflows, enable/re-run Actions or trigger the workflow from GitHub.
+2. Fix any rustfmt, compiler, Clippy, test, or CLI failures.
+3. Review missing-return and malformed-return cases and resource-limit spans.
+4. Merge only after all checks pass.
