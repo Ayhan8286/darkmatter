@@ -812,4 +812,85 @@ mod tests {
     fn comments_are_ignored() {
         assert_eq!(run("// hello\nfn main() -> i64 { return 42; }"), Ok(42));
     }
+
+    #[test]
+    fn minimum_i64_is_representable_by_arithmetic() {
+        assert_eq!(
+            run("fn main() -> i64 { return -9223372036854775807 - 1; }"),
+            Ok(i64::MIN)
+        );
+    }
+
+    #[test]
+    fn negating_minimum_i64_overflows() {
+        assert_eq!(
+            run("fn main() -> i64 { return -(-9223372036854775807 - 1); }"),
+            Err("DM4001".to_owned())
+        );
+    }
+
+    #[test]
+    fn rejects_non_main_entry_function() {
+        let error = compile("fn start() -> i64 { return 0; }").unwrap_err();
+        assert_eq!(error.code, "DM3001");
+    }
+
+    #[test]
+    fn rejects_out_of_range_integer_literal() {
+        let error = compile("fn main() -> i64 { return 9223372036854775808; }").unwrap_err();
+        assert_eq!(error.code, "DM1002");
+    }
+
+    #[test]
+    fn rejects_chained_unary_minus_without_parentheses() {
+        let error = compile("fn main() -> i64 { return --1; }").unwrap_err();
+        assert_eq!(error.code, "DM2001");
+    }
+
+    #[test]
+    fn arithmetic_operators_are_left_associative() {
+        assert_eq!(run("fn main() -> i64 { return 20 - 5 - 3; }"), Ok(12));
+        assert_eq!(run("fn main() -> i64 { return 24 / 4 / 2; }"), Ok(3));
+    }
+
+    #[test]
+    fn verifier_rejects_forward_or_unavailable_local_slot() {
+        let span = Span { start: 0, end: 1 };
+        let invalid_local = TypedExpr {
+            kind: TypedExprKind::Local(0),
+            ty: Type::I64,
+            span,
+        };
+        let program = TypedProgram {
+            bindings: vec![TypedBinding {
+                slot: 0,
+                name: "first".to_owned(),
+                value: invalid_local.clone(),
+                span,
+            }],
+            return_value: invalid_local,
+        };
+        assert!(verify(&program).unwrap_err().contains("unavailable local slot"));
+    }
+
+    #[test]
+    fn verifier_rejects_non_contiguous_slots() {
+        let span = Span { start: 0, end: 1 };
+        let constant = TypedExpr {
+            kind: TypedExprKind::Constant(1),
+            ty: Type::I64,
+            span,
+        };
+        let program = TypedProgram {
+            bindings: vec![TypedBinding {
+                slot: 2,
+                name: "value".to_owned(),
+                value: constant.clone(),
+                span,
+            }],
+            return_value: constant,
+        };
+        assert!(verify(&program).unwrap_err().contains("contiguous"));
+    }
+
 }
