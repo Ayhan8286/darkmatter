@@ -543,6 +543,9 @@ impl Parser {
     fn parse_expression_inner(&mut self, min_binding_power: u8) -> Result<Expr, Diagnostic> {
         let mut left = self.parse_prefix()?;
         let mut seen_non_associative = None;
+        // Left-associative operators build a left-deep tree without recursive
+        // parser calls, so bound this depth separately from parser recursion.
+        let mut operator_count = 0usize;
 
         loop {
             let (op, left_bp, right_bp, non_associative) = match self.current().kind {
@@ -566,6 +569,12 @@ impl Parser {
                 return Err(self.error(
                     "comparison and equality operators cannot be chained without parentheses",
                 ));
+            }
+            operator_count += 1;
+            if operator_count >= MAX_NESTING {
+                return Err(self.limit_error(format!(
+                    "expression tree depth limit ({MAX_NESTING}) exceeded"
+                )));
             }
             self.record_node()?;
             let operator_span = self.advance().span;
@@ -819,6 +828,16 @@ mod tests {
     #[test]
     fn enforces_expression_node_limit() {
         let expression = (0..MAX_EXPRESSION_NODES)
+            .map(|_| "1")
+            .collect::<Vec<_>>()
+            .join(" + ");
+        let source = format!("fn main() -> i64 {{ return {expression}; }}");
+        assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
+    }
+
+    #[test]
+    fn rejects_left_deep_expression_trees_beyond_the_nesting_limit() {
+        let expression = (0..MAX_NESTING)
             .map(|_| "1")
             .collect::<Vec<_>>()
             .join(" + ");
@@ -1283,7 +1302,20 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
         function: &TypedFunction,
         program: &TypedProgram,
         available: usize,
+        depth: usize,
+        expression_nodes: &mut usize,
     ) -> Result<Type, String> {
+        if depth > MAX_NESTING {
+            return Err(format!(
+                "IR expression depth exceeds the limit ({MAX_NESTING})"
+            ));
+        }
+        *expression_nodes += 1;
+        if *expression_nodes > MAX_EXPRESSION_NODES {
+            return Err(format!(
+                "IR expression node count exceeds the limit ({MAX_EXPRESSION_NODES})"
+            ));
+        }
         let inferred = match &expression.kind {
             TypedExprKind::I64(_) => Type::I64,
             TypedExprKind::Bool(_) => Type::Bool,
@@ -1317,7 +1349,7 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                     ));
                 }
                 for (argument, parameter) in arguments.iter().zip(&target.parameters) {
-                    let actual = verify_expression(argument, function, program, available)?;
+                    let actual = verify_expression(argument, function, program, available, depth + 1, expression_nodes)?;
                     if actual != parameter.ty {
                         return Err(format!(
                             "IR call argument type mismatch for function '{}'",
@@ -1328,7 +1360,7 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                 target.return_type
             }
             TypedExprKind::Negate { value, .. } => {
-                let ty = verify_expression(value, function, program, available)?;
+                let ty = verify_expression(value, function, program, available, depth + 1, expression_nodes)?;
                 if ty != Type::I64 {
                     return Err("IR unary negation operand is not i64".to_owned());
                 }
@@ -1337,8 +1369,8 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
             TypedExprKind::Binary {
                 op, left, right, ..
             } => {
-                let left_type = verify_expression(left, function, program, available)?;
-                let right_type = verify_expression(right, function, program, available)?;
+                let left_type = verify_expression(left, function, program, available, depth + 1, expression_nodes)?;
+                let right_type = verify_expression(right, function, program, available, depth + 1, expression_nodes)?;
                 match op {
                     BinaryOp::Add
                     | BinaryOp::Subtract
@@ -1374,11 +1406,11 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                 then_value,
                 else_value,
             } => {
-                if verify_expression(condition, function, program, available)? != Type::Bool {
+                if verify_expression(condition, function, program, available, depth + 1, expression_nodes)? != Type::Bool {
                     return Err("IR conditional condition is not bool".to_owned());
                 }
-                let then_type = verify_expression(then_value, function, program, available)?;
-                let else_type = verify_expression(else_value, function, program, available)?;
+                let then_type = verify_expression(then_value, function, program, available, depth + 1, expression_nodes)?;
+                let else_type = verify_expression(else_value, function, program, available, depth + 1, expression_nodes)?;
                 if then_type != else_type {
                     return Err("IR conditional branches have different types".to_owned());
                 }
@@ -1397,7 +1429,13 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
     if program.functions.is_empty() || program.entry_function >= program.functions.len() {
         return Err("IR entry function index is invalid".to_owned());
     }
+    if program.functions.len() > MAX_FUNCTIONS {
+        return Err(format!(
+            "IR function count exceeds the limit ({MAX_FUNCTIONS})"
+        ));
+    }
 
+    let mut expression_nodes = 0usize;
     let mut function_names = std::collections::HashSet::new();
     for function in &program.functions {
         if !function_names.insert(function.name.as_str()) {
@@ -1416,6 +1454,18 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
     }
 
     for function in &program.functions {
+        if function.parameters.len() > MAX_PARAMETERS {
+            return Err(format!(
+                "IR parameter count exceeds the limit ({MAX_PARAMETERS}) for '{}'",
+                function.name
+            ));
+        }
+        if function.local_types.len() > MAX_LOCALS {
+            return Err(format!(
+                "IR local count exceeds the limit ({MAX_LOCALS}) for '{}'",
+                function.name
+            ));
+        }
         if function.local_types.len() != function.parameters.len() + function.bindings.len() {
             return Err(format!(
                 "IR local type table size is invalid for '{}'",
@@ -1453,7 +1503,14 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
                     function.name
                 ));
             }
-            let inferred = verify_expression(&binding.value, function, program, expected_slot)?;
+            let inferred = verify_expression(
+                &binding.value,
+                function,
+                program,
+                expected_slot,
+                1,
+                &mut expression_nodes,
+            )?;
             if inferred != binding.ty {
                 return Err(format!(
                     "IR local initializer type mismatch for '{}'",
@@ -1466,6 +1523,8 @@ pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
             function,
             program,
             function.local_types.len(),
+            1,
+            &mut expression_nodes,
         )?;
         if inferred != function.return_type {
             return Err(format!("IR return type mismatch for '{}'", function.name));
@@ -1614,6 +1673,49 @@ mod semantic_tests {
         assert!(verify_typed(&program).is_ok());
         program.functions[0].return_value.ty = Type::Bool;
         assert!(verify_typed(&program).is_err());
+    }
+
+    #[test]
+    fn verifier_rejects_ir_expression_depth_and_structural_limit_violations() {
+        let mut program = run_compile("fn main() -> i64 { return 42; }").unwrap();
+        let span = program.functions[0].return_value.span;
+        let mut expression = TypedExpr {
+            kind: TypedExprKind::I64(0),
+            ty: Type::I64,
+            span,
+        };
+        for _ in 0..MAX_NESTING {
+            expression = TypedExpr {
+                kind: TypedExprKind::Negate {
+                    value: Box::new(expression),
+                    operator_span: span,
+                },
+                ty: Type::I64,
+                span,
+            };
+        }
+        program.functions[0].return_value = expression;
+        assert!(verify_typed(&program).unwrap_err().contains("depth"));
+
+        let mut too_many_functions =
+            run_compile("fn main() -> i64 { return 42; }").unwrap();
+        too_many_functions.functions = (0..=MAX_FUNCTIONS)
+            .map(|index| TypedFunction {
+                name: if index == 0 { "main".to_owned() } else { format!("f{index}") },
+                parameters: Vec::new(),
+                return_type: Type::I64,
+                bindings: Vec::new(),
+                local_types: Vec::new(),
+                return_value: TypedExpr {
+                    kind: TypedExprKind::I64(0),
+                    ty: Type::I64,
+                    span,
+                },
+                span,
+            })
+            .collect();
+        too_many_functions.entry_function = 0;
+        assert!(verify_typed(&too_many_functions).unwrap_err().contains("function count"));
     }
 
     #[test]
