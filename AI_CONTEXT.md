@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 is frozen. Compiler, diagnostics, and conformance audit milestones are complete. PRs #7–#13 merged; CI run #116 passed 68 compiler unit tests, 3 CLI unit tests, 3 integration tests, formatting, Clippy, and CLI smoke checks.  
+**Current stage:** DM-LANG-0.1 is frozen. Compiler, diagnostics, and conformance audit milestones are complete. PRs #7–#13 merged; CI run #116 passed 68 compiler unit tests, 3 CLI unit tests, 3 integration tests, formatting, Clippy, and CLI smoke checks. Active next task: issue #14, DM-LANG v0.2 and staged self-hosting design.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-26
 
@@ -150,6 +150,12 @@ Before finishing:
 - Update project state, handoff, roadmap, and ADRs as appropriate.
 - Include commit/PR/issue links.
 - Record what is not done and the exact next action.
+
+## 10A. Next active milestone
+
+Issue #14: https://github.com/Ayhan8286/darkmatter/issues/14
+
+Design DM-LANG v0.2 and a staged self-hosting roadmap before implementation. Map compiler capability gaps, choose a minimal coherent feature set, define frozen-v0.1 compatibility, and plan a verifiable Rust-hosted-to-DM-LANG bootstrap. Do not change frozen v0.1 semantics or casually reverse ADR 0003.
 
 ## 11. Owner communication
 
