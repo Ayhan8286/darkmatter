@@ -1,0 +1,18 @@
+[package]
+name = "darkmatter"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "The Darkmatter language compiler and reference interpreter"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+name = "darkmatter"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dm"
+path = "src/main.rs"
+
+[dependencies]
