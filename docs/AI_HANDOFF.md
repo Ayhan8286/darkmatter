@@ -241,3 +241,38 @@ Issue #15 remains open: https://github.com/Ayhan8286/darkmatter/issues/15
 - Preserve ADR 0003: Rust host, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
 - No native backend or deferred features in issue #15.
 - At end of the next substantial session, update this handoff, project state, roadmap, and issue comments with exact evidence.
+
+
+## 15. 2026-12-26 — semantic/verifier coverage and conformance matrix
+
+This section supersedes earlier next-action notes.
+
+### Merged work
+- PR #22: https://github.com/Ayhan8286/darkmatter/pull/22 — merged as `772b90cd92a0b5762b1b1602c8e3ade5751f0ef3`.
+  - Added first/later function argument type mismatch tests with exact source-span assertions.
+  - Added runtime coverage for all ordered comparisons and bool equality/inequality.
+  - Added independent verifier rejection tests for parameter/local limits, malformed call targets/argument types, return signature mismatch, and malformed conditional types.
+  - CI run #190 passed formatting, Clippy, 108 library tests, 7 CLI tests, 3 integration tests, and CLI smoke checks.
+- PR #23: https://github.com/Ayhan8286/darkmatter/pull/23 — merged as `11e86e1b70245eb737d3d037db445f7697239efa`.
+  - Added `spec/V0.2_CONFORMANCE_MATRIX.md`, mapping normative requirements to concrete tests and explicitly listing remaining gaps.
+  - CI run #192 passed formatting, Clippy, tests, and CLI smoke checks.
+
+### Active issue
+Issue #15 remains open: https://github.com/Ayhan8286/darkmatter/issues/15
+
+### Exact next action
+Work from `spec/V0.2_CONFORMANCE_MATRIX.md`. Prioritize:
+1. v0.2-specific UTF-8, CRLF, tab, comment, malformed lexical input, and exact diagnostic span tests.
+2. Diagnostic accumulation and exactly 64 diagnostics plus one DM9001 suppression notice across the v0.2 compile pipeline; inspect whether parser and semantic stages currently stop after one error.
+3. Inherited arithmetic edge cases in the v0.2 interpreter: min-i64 / -1 and % -1, subtraction/multiplication overflow, and signed quotient/remainder.
+4. Exact successful 256-frame boundary, in addition to the existing DM4004 overflow test.
+5. Independent verifier total-expression-node cap and remaining malformed-IR invariants.
+6. Full diagnostic code/phase/primary-span table.
+
+Do not weaken the frozen spec to fit implementation behaviour. If a requirement is genuinely unobservable (e.g. evaluating a pure condition more than once with no side effects), document the semantic reasoning rather than adding a misleading test.
+
+### Operating constraints
+- No local Rust toolchain; GitHub Actions is authoritative.
+- Preserve frozen v0.1 and ADR 0003.
+- Keep issue #15 open until every matrix gap is tested or explicitly resolved by owner-approved spec clarification.
+- No native backend or deferred language features in this milestone.
