@@ -689,6 +689,24 @@ mod tests {
     }
 
     #[test]
+    fn recovers_at_statement_boundaries_and_reports_multiple_syntax_errors() {
+        let source = "fn main() -> i64 { let first = ; let second = ; return 0; }";
+        let errors = compile_diagnostics(source).unwrap_err();
+        assert_eq!(errors.len(), 2);
+        assert!(errors.iter().all(|error| error.code == "DM2001"));
+        assert!(errors[0].span.unwrap().start < errors[1].span.unwrap().start);
+    }
+
+    #[test]
+    fn lexical_error_spans_preserve_utf8_byte_offsets() {
+        let source = "fn main() -> i64 { return 1 + é; }";
+        let errors = compile_diagnostics(source).unwrap_err();
+        let error = errors.iter().find(|error| error.code == "DM1001").unwrap();
+        let start = source.find('é').unwrap();
+        assert_eq!(error.span, Some(Span { start, end: start + 'é'.len_utf8() }));
+    }
+
+    #[test]
     fn reports_multiple_independent_semantic_errors() {
         let errors = compile_diagnostics("fn main() -> i64 { let first = missing; let second = absent; return 0; }").unwrap_err();
         assert_eq!(errors.len(), 2);
