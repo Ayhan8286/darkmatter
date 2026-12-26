@@ -181,6 +181,7 @@ struct Parser {
     tokens: Vec<Token>,
     position: usize,
     nesting: usize,
+    diagnostics: Vec<Diagnostic>,
 }
 
 impl Parser {
@@ -189,6 +190,7 @@ impl Parser {
             tokens,
             position: 0,
             nesting: 0,
+            diagnostics: Vec::new(),
         }
     }
 
@@ -226,29 +228,38 @@ impl Parser {
         }
     }
 
+    fn synchronize_statement(&mut self) {
+        loop {
+            match self.current().kind {
+                TokenKind::Semicolon => { self.advance(); break; }
+                TokenKind::Let | TokenKind::Return | TokenKind::RightBrace | TokenKind::Eof => break,
+                _ => { self.advance(); }
+            }
+        }
+    }
+
     fn parse_program(&mut self) -> Result<ParsedProgram, Diagnostic> {
         self.expect(TokenKind::Fn, "'fn'")?;
         let (function_name, function_name_span) = self.identifier()?;
         self.expect(TokenKind::LeftParen, "'('")?;
-        self.expect(
-            TokenKind::RightParen,
-            "')' (v0.1 functions take no parameters)",
-        )?;
+        self.expect(TokenKind::RightParen, "')' (v0.1 functions take no parameters)")?;
         self.expect(TokenKind::Arrow, "'->'")?;
         self.expect(TokenKind::I64, "'i64' return type")?;
         self.expect(TokenKind::LeftBrace, "'{'")?;
 
         let mut bindings = Vec::new();
         while matches!(self.current().kind, TokenKind::Let) {
-            bindings.push(self.parse_let()?);
+            match self.parse_let() {
+                Ok(binding) => bindings.push(binding),
+                Err(error) => {
+                    self.diagnostics.push(error);
+                    self.synchronize_statement();
+                }
+            }
         }
 
         if matches!(self.current().kind, TokenKind::RightBrace) {
-            return Err(Diagnostic::new(
-                "DM2002",
-                "function body must end with a return statement",
-                Some(self.current().span),
-            ));
+            return Err(Diagnostic::new("DM2002", "function body must end with a return statement", Some(self.current().span)));
         }
 
         self.expect(TokenKind::Return, "'return'")?;
@@ -257,12 +268,10 @@ impl Parser {
         self.expect(TokenKind::RightBrace, "'}' after return statement")?;
         self.expect(TokenKind::Eof, "end of file")?;
 
-        Ok(ParsedProgram {
-            function_name,
-            function_name_span,
-            bindings,
-            return_value,
-        })
+        if let Some(error) = self.diagnostics.first() {
+            return Err(error.clone());
+        }
+        Ok(ParsedProgram { function_name, function_name_span, bindings, return_value })
     }
 
     fn parse_let(&mut self) -> Result<LetBinding, Diagnostic> {
@@ -613,7 +622,16 @@ pub fn interpret(program: &TypedProgram) -> Result<i64, RuntimeError> {
 pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>> {
     let (tokens, lexical_diagnostics) = lex(source);
     if !lexical_diagnostics.is_empty() { return Err(lexical_diagnostics); }
-    let parsed = Parser::new(tokens).parse_program().map_err(|error| vec![error])?;
+    let mut parser = Parser::new(tokens);
+    let parsed = match parser.parse_program() {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            if parser.diagnostics.is_empty() { return Err(vec![error]); }
+            let mut errors = parser.diagnostics;
+            if !errors.contains(&error) { errors.push(error); }
+            return Err(errors);
+        }
+    };
     let mut diagnostics = Vec::new();
     if parsed.function_name != "main" {
         diagnostics.push(Diagnostic::new("DM3001", "the only v0.1 function must be named 'main'", Some(parsed.function_name_span)));
