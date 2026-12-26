@@ -3,8 +3,8 @@
 **Last verified:** 2026-12-26  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** Diagnostics hardening implementation in progress on PR #5  
-**Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. The latest verified GitHub Actions run passed formatting, Clippy, 27 unit tests, 3 conformance integration tests, and CLI smoke checks.
+**Current stage:** Diagnostics hardening complete; DM-LANG-0.1 conformance audit next  
+**Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. Diagnostics hardening is merged. GitHub Actions run #87 passed formatting, Clippy, 40 unit tests, 3 conformance integration tests, and CLI smoke checks on Rust 1.101.0.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -39,7 +39,7 @@ Features outside the specification are unsupported: multiple functions/modules, 
 - `Cargo.toml` — Rust crate manifest; no third-party dependencies.
 - `Cargo.lock` — committed lockfile.
 - `rust-toolchain.toml` — pins Rust 1.101.0.
-- `src/lib.rs` — lexer, parser, AST, name resolution, typed IR, verifier, interpreter, and 27 unit tests.
+- `src/lib.rs` — lexer, parser, AST, name resolution, typed IR, verifier, interpreter, and 40 unit tests.
 - `src/main.rs` — `dm check` and `dm run` CLI.
 - `examples/hello.dm` — first executable example.
 - `tests/conformance.rs` — spec-driven integration harness.
@@ -50,15 +50,15 @@ The implementation is intentionally a single crate with no third-party dependenc
 
 ## 4. Latest verified CI evidence
 
-**GitHub Actions run #45:**  
-https://github.com/Ayhan8286/darkmatter/actions/runs/51923622866
+**GitHub Actions run #87:**  
+https://github.com/Ayhan8286/darkmatter/actions/runs/51925792822
 
 Pinned Rust toolchain: 1.101.0
 
 Results:
 - `cargo fmt --all -- --check`: passed.
 - `cargo clippy --all-targets --all-features -- -D warnings`: passed.
-- `cargo test --all-targets`: 27 unit tests + 3 integration tests passed; 0 failed.
+- `cargo test --all-targets`: 40 unit tests + 3 integration tests passed; 0 failed.
 - CLI smoke checks passed:
   - `cargo run -- check examples/hello.dm`
   - `cargo run --quiet -- run examples/hello.dm` with expected output `42`.
@@ -80,7 +80,7 @@ This is the latest verified implementation result at the time of this snapshot.
 
 ## 6. Known limitations and not yet implemented
 
-- The diagnostics-hardening branch adds multi-error reporting and bounded statement-level parser recovery; it is not yet merged or CI-verified.
+- The v0.1 compiler has no native code-generation backend; programs execute through the reference interpreter.
 - No formatter, language server, REPL, project manifest, multi-file compilation, or package manager.
 - No native LLVM backend or WebAssembly backend.
 - No runtime/SDK beyond the reference interpreter.
@@ -96,25 +96,35 @@ Do not claim support for any feature outside DM-LANG-0.1.
 - Issue #1: compiler foundation evaluation — closed; core decisions accepted in ADR 0003, backend details intentionally deferred.
 - Issue #2: define the first language subset — closed; DM-LANG-0.1 specification committed.
 - Issue #3: implement the Rust compiler vertical slice — closed; initial compiler, conformance fixtures, and CI verified.
-- Issue #4: harden compiler diagnostics and parser error recovery — active.
+- Issue #4: harden compiler diagnostics and parser error recovery — closed; PR #5 merged and CI run #87 passed.
+- Issue #6: audit and freeze DM-LANG-0.1 against the compiler — active.
 
-## 8. Diagnostics hardening work in progress
+## 8. Completed diagnostics hardening
 
-Branch: `compiler/diagnostic-recovery`  
-Pull request: https://github.com/Ayhan8286/darkmatter/pull/5
+**PR #5:** https://github.com/Ayhan8286/darkmatter/pull/5  
+**Merge commit:** ad6e7daf94d83d28ddf4373f031a468e5e71bbe2  
+**CI run #87:** https://github.com/Ayhan8286/darkmatter/actions/runs/51925792822
 
-Implemented in the PR branch (not yet CI-verified):
-- Added `compile_diagnostics`, preserving the existing `compile` single-diagnostic compatibility API.
-- Lexer now collects independent invalid-character and out-of-range-literal diagnostics.
-- Parser recovers from malformed `let` statements at semicolon, next statement, return, block-close, or EOF boundaries.
-- Semantic analysis collects independent errors from separate bindings.
-- CLI prints all diagnostics returned by the new API.
-- Added explicit implementation limits: 1 MiB source, 65,536 tokens, 128 parenthesis nesting levels, 512 expression nodes, and 64 diagnostics plus a suppression notice.
-- Added tests for lexical/syntax/semantic aggregation, unexpected EOF without cascades, duplicate-plus-unresolved errors in one binding, UTF-8 byte spans, diagnostic caps, and resource limits. The branch currently contains 40 unit tests plus the existing 3 integration tests; this is a test inventory, not a passing test result.
+Implemented and merged:
+- Added compile_diagnostics, preserving the existing compile single-diagnostic compatibility API.
+- Lexer collects independent invalid-character and out-of-range-literal diagnostics.
+- Parser recovers from malformed let statements at safe statement boundaries.
+- Semantic analysis collects independent errors and avoids a false unresolved-name cascade after an invalid initializer.
+- CLI prints all collected diagnostics.
+- Added resource limits: 1 MiB source, 65,536 tokens, 128 parenthesis nesting levels, 512 expression nodes, and 64 diagnostics plus one suppression notice.
+- Added regression coverage for lexical/syntax/semantic aggregation, unexpected EOF, UTF-8 byte spans, diagnostic caps, and resource limits.
 
-**Validation status:** pending. The local environment has no Rust toolchain. GitHub currently reports no Actions runs or commit statuses for the PR head, despite the workflow being configured for pushes and pull requests. Do not treat the prior run #45 as validation of this branch.
+**Verified CI results:** formatting passed; Clippy passed with warnings denied; 40 unit tests and 3 conformance integration tests passed; CLI smoke checks passed.
 
-## 9. Session log
+## 9. Active next task — DM-LANG-0.1 conformance audit
+
+Issue #6: https://github.com/Ayhan8286/darkmatter/issues/6
+
+Audit the normative language specification against actual compiler behavior, add boundary tests, resolve discrepancies, and freeze the v0.1 subset. Do not add new language features or begin native backend work during this task.
+
+AI_CONTEXT.md, AGENTS.md, the accepted ADRs, and the language specification remain authoritative for project direction and semantics.
+
+## 10. Session log
 
 ### 2026-12-26 — DM-LANG-0.1
 - Added normative language subset and grammar.
@@ -128,10 +138,14 @@ Implemented in the PR branch (not yet CI-verified):
 - Added GitHub Actions for formatting, Clippy, tests, and CLI smoke checks.
 - GitHub Actions run #45 passed all checks.
 
-## 10. Exact next action
+### 2026-12-26 — Diagnostics hardening
+- Merged PR #5 after CI run #87 passed formatting, Clippy, 40 unit tests, 3 integration tests, and CLI smoke checks.
+- Added multi-diagnostic API, bounded parser recovery, resource limits, and regression tests.
 
-Continue PR #5 and issue #4: https://github.com/Ayhan8286/darkmatter/pull/5 and https://github.com/Ayhan8286/darkmatter/issues/4
-1. Obtain a GitHub Actions run for PR #5; if pushes from the connected GitHub integration do not trigger workflows, enable/re-run Actions or trigger the workflow from GitHub.
-2. Fix any rustfmt, compiler, Clippy, test, or CLI failures.
-3. Review missing-return and malformed-return cases and resource-limit spans.
-4. Merge only after all checks pass.
+## 11. Exact next action
+
+Continue issue #6: https://github.com/Ayhan8286/darkmatter/issues/6
+1. Audit each normative DM-LANG-0.1 rule against the compiler.
+2. Add tests for numeric boundaries, arithmetic traps, operator semantics, comments/whitespace, and diagnostic spans.
+3. Fix any specification/implementation mismatch with tests.
+4. Freeze the v0.1 spec only after the complete conformance audit passes CI.
