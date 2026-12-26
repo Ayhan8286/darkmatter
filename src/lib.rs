@@ -941,7 +941,9 @@ mod tests {
     #[test]
     fn division_minimum_by_negative_one_overflows() {
         assert_eq!(
-            run("fn main() -> i64 { let minimum = -9223372036854775807 - 1; return minimum / -1; }"),
+            run(
+                "fn main() -> i64 { let minimum = -9223372036854775807 - 1; return minimum / -1; }"
+            ),
             Err("DM4001".to_owned())
         );
     }
@@ -949,7 +951,9 @@ mod tests {
     #[test]
     fn remainder_minimum_by_negative_one_overflows() {
         assert_eq!(
-            run("fn main() -> i64 { let minimum = -9223372036854775807 - 1; return minimum % -1; }"),
+            run(
+                "fn main() -> i64 { let minimum = -9223372036854775807 - 1; return minimum % -1; }"
+            ),
             Err("DM4001".to_owned())
         );
     }
@@ -959,5 +963,4 @@ mod tests {
         let error = compile("fn main() -> i64 { return 1; let later = 2; }").unwrap_err();
         assert_eq!(error.code, "DM2001");
     }
-
 }
