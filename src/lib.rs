@@ -1502,4 +1502,40 @@ mod tests {
         let error = compile(source).unwrap_err();
         assert_eq!(error.code, "DM3003");
     }
+
+    #[test]
+    fn rejects_wrong_return_type_and_empty_source() {
+        let wrong_type = "fn main() -> i32 { return 0; }";
+        assert!(compile(wrong_type).is_err());
+        assert!(compile("").is_err());
+    }
+
+    #[test]
+    fn lone_carriage_return_is_whitespace_not_a_line_break() {
+        let source = "fn main() -> i64 {\rlet value = 20 + 22;\rreturn value;\r}";
+        assert_eq!(run(source), Ok(42));
+    }
+
+    #[test]
+    fn rejects_block_comments_and_non_decimal_integer_forms() {
+        let cases = [
+            "fn main() -> i64 { /* no block comments */ return 0; }",
+            "fn main() -> i64 { return 1_000; }",
+            "fn main() -> i64 { return 0x10; }",
+            "fn main() -> i64 { return 1.0; }",
+            "fn main() -> i64 { return 1i64; }",
+        ];
+
+        for source in cases {
+            assert!(
+                compile(source).is_err(),
+                "unsupported lexical form unexpectedly compiled: {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn arrow_token_and_exact_entry_signature_compile() {
+        assert_eq!(run("fn main() -> i64 { return 42; }"), Ok(42));
+    }
 }
