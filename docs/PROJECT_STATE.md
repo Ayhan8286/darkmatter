@@ -3,8 +3,8 @@
 **Last verified:** 2026-12-26  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** DM-LANG-0.1 frozen; approved DM-LANG-0.2 compiler core implemented; final conformance hardening ongoing  
-**Implementation status:** A working Rust compiler and reference interpreter for DM-LANG-0.1 exist. Diagnostics hardening is merged. Conformance audit PRs #7–#13 are merged. The language spec, grammar, and conformance matrix are frozen. GitHub Actions run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 conformance integration tests, and CLI smoke checks on Rust 1.101.0.
+**Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is open with green CI. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -215,3 +215,32 @@ Merged implementation PRs:
 The PR CI runs passed. The latest v0.2 CLI PR run passed formatting, Clippy with warnings denied, 99 library tests, 7 CLI unit tests, 3 conformance integration tests, and CLI smoke tests for default v0.1 plus explicit v0.1/v0.2.
 
 The language is now end-to-end usable through the reference interpreter. Issue #15 remains open for the final normative conformance/resource-safety audit and any missing edge-case tests. Do not mark the milestone complete until that audit is green.
+
+
+## 15. 2026-12-26 — v0.2 resource-safety audit progress
+
+This section supersedes earlier "next action" statements in this historical document.
+
+**Current main commit after PR #20:** `c6fe79c6126f072d9de1cd1bb9261c2bb61f8a32`  
+**PR #20:** https://github.com/Ayhan8286/darkmatter/pull/20 — merged.  
+**Main CI run #175:** https://github.com/Ayhan8286/darkmatter/actions/runs/51943326642 — passed formatting, Clippy, all tests, and CLI smoke checks.
+
+PR #20 hardening:
+- Enforces complete expression-tree depth, including left-associative chains and depth accumulated across precedence levels.
+- Adds independent typed-IR verifier limits for function count, parameters/function, locals/function, expression depth, and total expression nodes.
+- Adds regression tests for expression-depth boundaries and malformed oversized IR.
+- Does not change valid language semantics or v0.1 behavior.
+
+**PR #21:** https://github.com/Ayhan8286/darkmatter/pull/21 — open, CI green, not yet merged.  
+**PR CI run #177:** https://github.com/Ayhan8286/darkmatter/actions/runs/51943480270 — passed formatting, Clippy, 103 library tests, 7 CLI tests, 3 conformance integration tests, and CLI smoke checks.
+
+PR #21 replaces recursive typed-expression evaluation with an explicit heap-backed task/value stack. It preserves left-to-right evaluation, lazy conditional selection, checked arithmetic diagnostics, and the 256-active-function-frame limit. An adversarial test nests 64 call arguments inside recursive frames and confirms the interpreter reaches DM4004 rather than exhausting the host expression stack.
+
+**Issue #15 remains open.** Remaining audit work:
+- Complete a line-by-line normative spec-to-test matrix for v0.2.
+- Verify every v0.2 diagnostic code, phase, exact source span, accumulation behavior, and 64-plus-suppression cap.
+- Add missing edge tests for argument type mismatch, bool inequality, each comparison operator's runtime behavior, malformed calls/signatures/branches in typed IR, and verifier parameter/local/node-count limits.
+- Verify malformed/deep IR is rejected without panic and that all interpreter/runtime paths preserve required spans.
+- Preserve the complete v0.1 corpus and default CLI behavior.
+
+Do not close issue #15 until these checks are complete and the latest main CI is green. No native backend, loops, mutation, strings, modules, packages, FFI, concurrency, async, or AI-agent runtime is part of this milestone. ADR 0003 remains unchanged.
