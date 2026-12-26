@@ -1249,4 +1249,106 @@ mod tests {
         let error = compile("fn main() -> i64 { return 1; let later = 2; }").unwrap_err();
         assert_eq!(error.code, "DM2001");
     }
+
+    #[test]
+    fn accepts_maximum_i64_and_leading_zero_literals() {
+        assert_eq!(
+            run("fn main() -> i64 { return 9223372036854775807; }"),
+            Ok(i64::MAX)
+        );
+        assert_eq!(run("fn main() -> i64 { return 0007; }"), Ok(7));
+    }
+
+    #[test]
+    fn rejects_minimum_i64_written_as_one_negative_literal() {
+        let error = compile("fn main() -> i64 { return -9223372036854775808; }").unwrap_err();
+        assert_eq!(error.code, "DM1002");
+    }
+
+    #[test]
+    fn subtraction_and_multiplication_overflow_are_checked() {
+        assert_eq!(
+            run("fn main() -> i64 { return 9223372036854775807 - -1; }"),
+            Err("DM4001".to_owned())
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return 9223372036854775807 * 2; }"),
+            Err("DM4001".to_owned())
+        );
+    }
+
+    #[test]
+    fn division_and_remainder_signs_follow_truncation_toward_zero() {
+        assert_eq!(run("fn main() -> i64 { return 7 / -3; }"), Ok(-2));
+        assert_eq!(run("fn main() -> i64 { return 7 % -3; }"), Ok(1));
+        assert_eq!(run("fn main() -> i64 { return -7 % -3; }"), Ok(-1));
+    }
+
+    #[test]
+    fn evaluates_left_operand_before_right_operand() {
+        let source = "fn main() -> i64 { return (9223372036854775807 + 1) + (1 / 0); }";
+        let program = compile(source).unwrap();
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(error.code, "DM4001");
+        let first_plus = source.find('+').unwrap();
+        assert_eq!(error.span.start, first_plus);
+        assert_eq!(&source[error.span.start..error.span.end], "+");
+    }
+
+    #[test]
+    fn unicode_inside_line_comments_is_ignored_even_at_eof() {
+        assert_eq!(
+            run("// café 🪐\r\nfn main() -> i64 { return 7; } // fin"),
+            Ok(7)
+        );
+    }
+
+    #[test]
+    fn accepts_crlf_and_tabs_as_whitespace() {
+        let source = "fn main() -> i64 {\r\n\tlet value = 20 + 22;\r\n\treturn value;\r\n}";
+        assert_eq!(run(source), Ok(42));
+    }
+
+    #[test]
+    fn rejects_multiple_functions_and_assignment_in_v0_1() {
+        let multiple = "fn main() -> i64 { return 0; } fn other() -> i64 { return 1; }";
+        assert_eq!(compile(multiple).unwrap_err().code, "DM2001");
+
+        let assignment = "fn main() -> i64 { let value = 1; value = 2; return value; }";
+        assert_eq!(compile(assignment).unwrap_err().code, "DM2001");
+    }
+
+    #[test]
+    fn identifiers_are_case_sensitive_and_keywords_are_reserved() {
+        let case_sensitive = "fn main() -> i64 { let value = 1; return Value; }";
+        assert_eq!(compile(case_sensitive).unwrap_err().code, "DM3003");
+
+        let reserved = "fn main() -> i64 { let return = 1; return 0; }";
+        assert_eq!(compile(reserved).unwrap_err().code, "DM2001");
+    }
+
+    #[test]
+    fn semantic_and_syntax_diagnostics_point_to_primary_tokens() {
+        let semantic = "fn main() -> i64 { return missing; }";
+        let semantic_error = compile(semantic).unwrap_err();
+        let missing = semantic.find("missing").unwrap();
+        assert_eq!(
+            semantic_error.span,
+            Some(Span {
+                start: missing,
+                end: missing + "missing".len(),
+            })
+        );
+
+        let syntax = "fn main() -> i64 { return 1 }";
+        let syntax_error = compile(syntax).unwrap_err();
+        let close_brace = syntax.find('}').unwrap();
+        assert_eq!(
+            syntax_error.span,
+            Some(Span {
+                start: close_brace,
+                end: close_brace + 1,
+            })
+        );
+    }
 }
