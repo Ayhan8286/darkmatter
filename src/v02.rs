@@ -837,12 +837,19 @@ mod tests {
 
     #[test]
     fn rejects_left_deep_expression_trees_beyond_the_nesting_limit() {
-        let expression = (0..MAX_NESTING)
+        let at_limit = (0..MAX_NESTING)
             .map(|_| "1")
             .collect::<Vec<_>>()
             .join(" + ");
-        let source = format!("fn main() -> i64 {{ return {expression}; }}");
-        assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
+        let accepted = format!("fn main() -> i64 {{ return {at_limit}; }}");
+        assert!(parse(&accepted).is_ok());
+
+        let over_limit = (0..=MAX_NESTING)
+            .map(|_| "1")
+            .collect::<Vec<_>>()
+            .join(" + ");
+        let rejected = format!("fn main() -> i64 {{ return {over_limit}; }}");
+        assert_eq!(parse(&rejected).unwrap_err()[0].code, "DM1005");
     }
 
     #[test]
