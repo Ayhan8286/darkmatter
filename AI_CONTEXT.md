@@ -211,3 +211,12 @@ The owner approved the complete v0.2 design. Normative frozen documents: `spec/V
 Approved scope: multiple functions, typed parameters/direct calls, i64/bool, comparisons/equality, typed conditional expressions, immutable locals, deterministic left-to-right evaluation, recursion bounded to 256 frames, explicit version selection (v0.1 remains default; v0.2 requires `--language-version 0.2`), and specified diagnostic codes/resource limits.
 
 Implementation is tracked in issue #15. No v0.2 implementation is complete yet. Preserve the v0.1 corpus and frozen semantics. Continue using Rust, Darkmatter-owned typed IR, independent verification, and the permanent reference interpreter under ADR 0003. No native backend or AI runtime belongs in this milestone.
+
+
+## 10E. DM-LANG v0.2 implementation core merged (2026-12-26)
+
+Implementation PRs #16–#19 are merged. The Rust-hosted compiler now includes a v0.2 lexer/parser/AST, multi-function and parameter resolution, i64/bool type checking, a Darkmatter-owned typed IR with independent verifier, a reference interpreter with checked arithmetic/calls/conditionals/recursion and a 256-active-frame limit, and CLI version selection.
+
+CLI behaviour: v0.1 remains the default; explicit versions use `--language-version 0.1` or `--language-version 0.2` for both `dm check` and `dm run`.
+
+The latest PR CI passed formatting, Clippy, 99 library tests, 7 CLI tests, 3 conformance integration tests, and CLI smoke tests. Issue #15 remains open for a final normative conformance/resource-safety audit. Next focus: verifier limits, adversarial/deep IR safety, diagnostic accumulation/caps and precise spans, and remaining semantic/runtime edge cases. Do not begin native code generation or deferred language features before this audit is complete.
