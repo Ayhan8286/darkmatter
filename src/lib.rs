@@ -732,7 +732,7 @@ mod tests {
 
     #[test]
     fn rejects_source_larger_than_documented_limit() {
-        let source = format!("{}"," ".repeat(MAX_SOURCE_BYTES + 1));
+        let source = " ".repeat(MAX_SOURCE_BYTES + 1);
         let errors = compile_diagnostics(&source).unwrap_err();
         assert_eq!(errors[0].code, "DM1003");
     }
