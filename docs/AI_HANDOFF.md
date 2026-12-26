@@ -1,9 +1,9 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-26  
-**Current stage:** First Rust compiler implementation for DM-LANG-0.1  
-**Active task:** Finish pinned-toolchain and CLI smoke validation, then review compiler conformance  
-**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/3
+**Current stage:** First Rust compiler vertical slice complete  
+**Active task:** Harden diagnostics and parser error recovery  
+**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/4
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
 
@@ -18,11 +18,11 @@ This is the durable handoff between ChatGPT chats, other AI models, agents, and 
 7. `spec/V0.1_GRAMMAR.ebnf.md`
 8. `docs/COMPILER_BLUEPRINT.md`
 
-Then inspect the current branch, latest commits, source tree, issues, tests, and CI.
+Then inspect the current branch, latest commits, source tree, issues, tests, and latest CI run.
 
 ## 2. Project in one paragraph
 
-Darkmatter is an AI-native universal software ecosystem intended to combine a precisely specified language, compiler, runtime/SDK, project Blueprint, AI-agent collaboration layer, developer tooling, package/build system, and staged multi-platform support. Its priorities are AI-native development, broad platform reach, performance, security, reliability, and human control. The first compiler slice is now implemented in Rust and is being validated against DM-LANG-0.1.
+Darkmatter is an AI-native universal software ecosystem intended to combine a precisely specified language, compiler, runtime/SDK, project Blueprint, AI-agent collaboration layer, developer tooling, package/build system, and staged multi-platform support. Its priorities are AI-native development, broad platform reach, performance, security, reliability, and human control. The first Rust compiler vertical slice for DM-LANG-0.1 is implemented and verified.
 
 ## 3. Accepted compiler architecture
 
@@ -47,36 +47,41 @@ Do not add parameters, multiple functions, booleans, strings, mutation, loops, c
 ## 5. Current implementation
 
 Repository files:
-- `Cargo.toml`
+- `Cargo.toml`, `Cargo.lock`
 - `rust-toolchain.toml` (Rust 1.101.0)
-- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, tests)
+- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 27 unit tests)
 - `src/main.rs` (CLI)
 - `examples/hello.dm`
+- `tests/conformance.rs` and 10 fixture files
 - `.github/workflows/ci.yml`
 
-The initial implementation uses no third-party crates and is a single Cargo crate. Keep it that way until module/crate boundaries offer a concrete maintainability or testing benefit.
+The initial implementation uses no third-party Rust dependencies and is a single crate. Keep it that way until module/crate boundaries offer a concrete benefit.
 
-## 6. Test evidence and pending confirmation
+## 6. Latest verified CI
 
-GitHub Actions run #11 passed:
-- formatting check,
-- Clippy with warnings denied,
-- 20 unit tests.
+GitHub Actions run #38:
+https://github.com/Ayhan8286/darkmatter/actions/runs/51923454241
 
-Run #11: https://github.com/Ayhan8286/darkmatter/actions/runs/51922884315
+On pinned Rust 1.101.0:
+- Formatting check passed.
+- Clippy with warnings denied passed.
+- 27 unit tests passed.
+- 3 spec-conformance integration tests passed.
+- CLI smoke checks passed, including running `examples/hello.dm` and checking expected output `42`.
 
-After run #11, Rust was pinned to 1.101.0 and CLI smoke commands were added to CI. Verify the latest run before stating that the latest commit is fully green.
+Always inspect the latest CI run before making claims about the current tip.
 
-The assistant's local container does not have Rust installed; use GitHub Actions as the current validation runner and report exact results.
+## 7. Immediate next task — issue #4
 
-## 7. Immediate next actions
+Improve compiler diagnostics and parser error recovery without changing DM-LANG-0.1 semantics.
 
-1. Inspect the latest workflow run and confirm pinned toolchain installation, format check, Clippy, tests, and CLI smoke tests.
-2. If any step fails, inspect logs, fix the source, and rerun CI.
-3. Review every conformance example in DM-LANG-0.1 against the implementation.
-4. Add any missing tests for parser errors, source spans, arithmetic edge cases, and verifier invariants.
-5. Update project state and handoff with the exact final CI run.
-6. Continue improving the implementation only within the specification. Change the specification first if semantics need to change.
+1. Review diagnostic code consistency and source-span correctness.
+2. Design safe synchronization points for parser recovery.
+3. Consider changing compile API to return multiple diagnostics; document API impact.
+4. Avoid cascades of misleading follow-on errors.
+5. Ensure malformed/deeply nested input cannot panic, loop forever, or exhaust stack.
+6. Add tests for multiple independent errors, unexpected EOF, malformed tokens, Unicode spans, and resource limits.
+7. Run format, Clippy, tests, and CLI smoke checks in CI.
 
 ## 8. Open decisions intentionally deferred
 
@@ -88,7 +93,7 @@ The assistant's local container does not have Rust installed; use GitHub Actions
 - Multiple modules, packages, and dependency model.
 - License.
 
-Do not expand the first compiler slice to solve these.
+Do not expand the diagnostics task to solve these.
 
 ## 9. Session completion checklist
 
