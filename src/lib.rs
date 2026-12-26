@@ -801,7 +801,8 @@ pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>
     let mut names = HashMap::new();
     let mut bindings = Vec::with_capacity(parsed.bindings.len());
     for binding in parsed.bindings {
-        if names.contains_key(&binding.name) {
+        let is_duplicate = names.contains_key(&binding.name);
+        if is_duplicate {
             push_diagnostic(
                 &mut diagnostics,
                 Diagnostic::new(
@@ -810,10 +811,9 @@ pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>
                     Some(binding.name_span),
                 ),
             );
-            continue;
         }
         match resolve_expression(&binding.value, &names) {
-            Ok(value) => {
+            Ok(value) if !is_duplicate => {
                 let slot = bindings.len();
                 names.insert(binding.name.clone(), slot);
                 bindings.push(TypedBinding {
@@ -823,6 +823,7 @@ pub fn compile_diagnostics(source: &str) -> Result<TypedProgram, Vec<Diagnostic>
                     span: binding.span,
                 });
             }
+            Ok(_) => {}
             Err(error) => push_diagnostic(&mut diagnostics, error),
         }
     }
@@ -924,6 +925,15 @@ mod tests {
                 end: start + 'é'.len_utf8(),
             })
         );
+    }
+
+    #[test]
+    fn reports_duplicate_and_unresolved_errors_in_same_binding() {
+        let source = "fn main() -> i64 { let value = 1; let value = missing; return 0; }";
+        let errors = compile_diagnostics(source).unwrap_err();
+        assert_eq!(errors.len(), 2);
+        assert!(errors.iter().any(|error| error.code == "DM3002"));
+        assert!(errors.iter().any(|error| error.code == "DM3003"));
     }
 
     #[test]
