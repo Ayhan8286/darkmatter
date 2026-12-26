@@ -2,7 +2,8 @@
 
 **Last updated:** 2026-12-26  
 **Current stage:** DM-LANG-0.1 frozen; compiler and diagnostics milestones complete  
-**Active task:** Plan the next language evolution/bootstrapping milestone without changing frozen v0.1  
+**Active task:** Design DM-LANG v0.2 and a staged self-hosting roadmap  
+**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/14  
 **Completed tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6 (closed)
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
@@ -97,7 +98,7 @@ Audit PRs #7–#13 are merged:
 
 The normative spec, grammar, and conformance matrix are frozen for v0.1. CI run #116 passed formatting, Clippy, 68 compiler unit tests, 3 CLI unit tests, 3 integration tests, and CLI smoke checks.
 
-Do not change v0.1 syntax or observable semantics without a documented spec revision. The next work should first establish the next language-version and bootstrapping strategy through explicit design documents/ADRs.
+Do not change v0.1 syntax or observable semantics without a documented spec revision. Next: issue #14 — map the compiler's capability gaps, propose the smallest coherent v0.2 scope, define v0.1 compatibility, and design staged self-hosting with verifiable bootstrap stages. Produce design docs/ADRs before implementation.
 
 ## 9. Open decisions intentionally deferred
 
