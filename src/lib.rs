@@ -1538,4 +1538,43 @@ mod tests {
     fn arrow_token_and_exact_entry_signature_compile() {
         assert_eq!(run("fn main() -> i64 { return 42; }"), Ok(42));
     }
+
+    #[test]
+    fn verifier_checks_unavailable_locals_nested_inside_expressions() {
+        let span = Span { start: 0, end: 1 };
+        let invalid_expression = TypedExpr {
+            kind: TypedExprKind::Binary {
+                op: BinaryOpPublic::Add,
+                left: Box::new(TypedExpr {
+                    kind: TypedExprKind::Constant(1),
+                    ty: Type::I64,
+                    span,
+                }),
+                right: Box::new(TypedExpr {
+                    kind: TypedExprKind::Local(0),
+                    ty: Type::I64,
+                    span,
+                }),
+                operator_span: span,
+            },
+            ty: Type::I64,
+            span,
+        };
+        let program = TypedProgram {
+            bindings: vec![TypedBinding {
+                slot: 0,
+                name: "first".to_owned(),
+                value: invalid_expression,
+                span,
+            }],
+            return_value: TypedExpr {
+                kind: TypedExprKind::Constant(0),
+                ty: Type::I64,
+                span,
+            },
+        };
+
+        assert!(verify(&program).unwrap_err().contains("unavailable local slot"));
+    }
+
 }
