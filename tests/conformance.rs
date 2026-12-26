@@ -22,7 +22,10 @@ fn specification_valid_examples_execute_expected_results() {
 
     for (name, source, expected) in cases {
         let program = compile(source).unwrap_or_else(|error| {
-            panic!("{name}: unexpected compile error {}: {}", error.code, error.message)
+            panic!(
+                "{name}: unexpected compile error {}: {}",
+                error.code, error.message
+            )
         });
         assert_eq!(
             interpret(&program).expect("valid fixture should execute"),
