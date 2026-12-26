@@ -896,4 +896,68 @@ mod tests {
         };
         assert!(verify(&program).unwrap_err().contains("contiguous"));
     }
+
+    #[test]
+    fn rejects_function_parameters_in_v0_1() {
+        let error = compile("fn main(value: i64) -> i64 { return value; }").unwrap_err();
+        assert_eq!(error.code, "DM2001");
+    }
+
+    #[test]
+    fn rejects_non_ascii_identifiers_with_utf8_byte_spans() {
+        let source = "fn main() -> i64 { let café = 1; return 0; }";
+        let error = compile(source).unwrap_err();
+        let start = source.find('é').unwrap();
+        assert_eq!(
+            error.span,
+            Some(Span {
+                start,
+                end: start + 'é'.len_utf8(),
+            })
+        );
+    }
+
+    #[test]
+    fn runtime_arithmetic_error_points_to_operator() {
+        let source = "fn main() -> i64 { return 1 / 0; }";
+        let program = compile(source).unwrap();
+        let error = interpret(&program).unwrap_err();
+        assert_eq!(&source[error.span.start..error.span.end], "/");
+    }
+
+    #[test]
+    fn rejects_excessive_parenthesis_nesting() {
+        let depth = 257;
+        let source = format!(
+            "fn main() -> i64 {{ return {}1{}; }}",
+            "(".repeat(depth),
+            ")".repeat(depth)
+        );
+        let error = compile(&source).unwrap_err();
+        assert_eq!(error.code, "DM2001");
+        assert!(error.message.contains("nesting limit"));
+    }
+
+    #[test]
+    fn division_minimum_by_negative_one_overflows() {
+        assert_eq!(
+            run("fn main() -> i64 { let minimum = -9223372036854775807 - 1; return minimum / -1; }"),
+            Err("DM4001".to_owned())
+        );
+    }
+
+    #[test]
+    fn remainder_minimum_by_negative_one_overflows() {
+        assert_eq!(
+            run("fn main() -> i64 { let minimum = -9223372036854775807 - 1; return minimum % -1; }"),
+            Err("DM4001".to_owned())
+        );
+    }
+
+    #[test]
+    fn rejects_statements_after_return() {
+        let error = compile("fn main() -> i64 { return 1; let later = 2; }").unwrap_err();
+        assert_eq!(error.code, "DM2001");
+    }
+
 }
