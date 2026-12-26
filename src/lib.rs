@@ -232,7 +232,6 @@ impl Parser {
     fn identifier(&mut self) -> Result<(String, Span), Diagnostic> {
         match self.current().kind.clone() {
             TokenKind::Identifier(name) => {
-                self.record_expression_node()?;
                 let token = self.advance();
                 Ok((name, token.span))
             }
@@ -742,6 +741,12 @@ mod tests {
         let source = format!("fn main() -> i64 {{ return {}; }}", "1+".repeat(MAX_TOKENS / 2));
         let errors = compile_diagnostics(&source).unwrap_err();
         assert!(errors.iter().any(|error| error.code == "DM1004"));
+    }
+
+    #[test]
+    fn declarations_and_entry_name_do_not_consume_expression_node_budget() {
+        let source = "fn main() -> i64 { let value = 1; return value; }";
+        assert_eq!(run(source), Ok(1));
     }
 
     #[test]
