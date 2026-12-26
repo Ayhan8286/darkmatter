@@ -231,7 +231,7 @@ PR #20 hardening:
 - Adds regression tests for expression-depth boundaries and malformed oversized IR.
 - Does not change valid language semantics or v0.1 behavior.
 
-**PR #21:** https://github.com/Ayhan8286/darkmatter/pull/21 — open, CI green, not yet merged.  
+**PR #21:** https://github.com/Ayhan8286/darkmatter/pull/21 — merged.  
 **PR CI run #177:** https://github.com/Ayhan8286/darkmatter/actions/runs/51943480270 — passed formatting, Clippy, 103 library tests, 7 CLI tests, 3 conformance integration tests, and CLI smoke checks.
 
 PR #21 replaces recursive typed-expression evaluation with an explicit heap-backed task/value stack. It preserves left-to-right evaluation, lazy conditional selection, checked arithmetic diagnostics, and the 256-active-function-frame limit. An adversarial test nests 64 call arguments inside recursive frames and confirms the interpreter reaches DM4004 rather than exhausting the host expression stack.
