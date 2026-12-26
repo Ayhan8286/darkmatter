@@ -2032,13 +2032,8 @@ fn evaluate_typed_expression(
                     ));
                 }
                 let arguments = values.split_off(values.len() - argument_count);
-                let result = execute_function(
-                    function_index,
-                    arguments,
-                    call_span,
-                    program,
-                    active_frames,
-                )?;
+                let result =
+                    execute_function(function_index, arguments, call_span, program, active_frames)?;
                 values.push(result);
             }
         }
@@ -2280,15 +2275,14 @@ mod interpreter_tests {
     fn deeply_nested_call_arguments_do_not_expand_the_host_expression_stack() {
         let wrapper_count = 64usize;
         let wrappers = (0..wrapper_count)
-            .map(|index| {
-                format!("fn wrap{index}(value: i64) -> i64 {{ return value; }}")
-            })
+            .map(|index| format!("fn wrap{index}(value: i64) -> i64 {{ return value; }}"))
             .collect::<Vec<_>>()
             .join(" ");
-        let nested_calls = (0..wrapper_count).rev().fold(
-            "recurse(n + 1)".to_owned(),
-            |expression, index| format!("wrap{index}({expression})"),
-        );
+        let nested_calls = (0..wrapper_count)
+            .rev()
+            .fold("recurse(n + 1)".to_owned(), |expression, index| {
+                format!("wrap{index}({expression})")
+            });
         let source = format!(
             "fn recurse(n: i64) -> i64 {{ return {nested_calls}; }} \
              fn main() -> i64 {{ return recurse(0); }} {wrappers}"
