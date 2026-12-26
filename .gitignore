@@ -1,0 +1,38 @@
+# Build outputs
+/build/
+/dist/
+/target/
+/out/
+
+# Generated compiler artifacts
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.wasm
+
+# Test and coverage outputs
+/coverage/
+/test-results/
+*.profraw
+*.profdata
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
