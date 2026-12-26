@@ -347,12 +347,17 @@ impl Parser {
     fn synchronize_statement(&mut self) {
         loop {
             match self.current().kind {
-                TokenKind::Semicolon => { self.advance(); break; }
+                TokenKind::Semicolon => {
+                    self.advance();
+                    break;
+                }
                 TokenKind::Let
                 | TokenKind::Return
                 | TokenKind::RightBrace
                 | TokenKind::Eof => break,
-                _ => { self.advance(); }
+                _ => {
+                    self.advance();
+                }
             }
         }
     }
@@ -400,7 +405,12 @@ impl Parser {
         if let Some(error) = self.diagnostics.first() {
             return Err(error.clone());
         }
-        Ok(ParsedProgram { function_name, function_name_span, bindings, return_value })
+        Ok(ParsedProgram {
+            function_name,
+            function_name_span,
+            bindings,
+            return_value,
+        })
     }
 
     fn parse_let(&mut self) -> Result<LetBinding, Diagnostic> {
@@ -849,7 +859,9 @@ pub fn compile(source: &str) -> Result<TypedProgram, Diagnostic> {
         if diagnostics.is_empty() {
             Diagnostic::new("DM5001", "compilation failed without a diagnostic", None)
         }
-        else { diagnostics.remove(0) }
+        else {
+            diagnostics.remove(0)
+        }
     })
 }
 
@@ -867,7 +879,10 @@ mod tests {
         let errors = compile_diagnostics("fn main() -> i64 { let value = 1 +").unwrap_err();
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].code, "DM2001");
-        assert_eq!(errors[0].span.unwrap().start, "fn main() -> i64 { let value = 1 +".len());
+        assert_eq!(
+            errors[0].span.unwrap().start,
+            "fn main() -> i64 { let value = 1 +".len()
+        );
     }
 
     #[test]
@@ -902,7 +917,13 @@ mod tests {
         let errors = compile_diagnostics(source).unwrap_err();
         let error = errors.iter().find(|error| error.code == "DM1001").unwrap();
         let start = source.find('é').unwrap();
-        assert_eq!(error.span, Some(Span { start, end: start + 'é'.len_utf8() }));
+        assert_eq!(
+            error.span,
+            Some(Span {
+                start,
+                end: start + 'é'.len_utf8(),
+            })
+        );
     }
 
     #[test]
