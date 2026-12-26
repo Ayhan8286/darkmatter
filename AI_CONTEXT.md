@@ -83,45 +83,37 @@ Logical layers and boundaries are described in `docs/ARCHITECTURE.md`.
 
 ## 6. Technology decisions: current status
 
-**No core compiler implementation technology has been accepted yet.**
+The compiler implementation foundation is accepted in ADR 0003:
+- Rust for compiler and core developer tooling.
+- Darkmatter-owned typed semantic IR.
+- Permanent reference interpreter over verified IR.
+- Backend-neutral boundary for future code generation.
+- LLVM is the leading native backend candidate, but binding/version and implementation are not selected.
+- MLIR is deferred until concrete tensor/dataflow or heterogeneous-compute requirements justify it.
 
-Rust, C++, OCaml, LLVM, MLIR, WebAssembly, custom IRs, interpreters, and other approaches may be investigated. Mentioning a technology in a document does not mean it is selected.
-
-The choice must follow requirements and documented comparison. Use `docs/TECHNOLOGY_EVALUATION.md` and create an ADR for every foundational choice. The language's semantics must not be accidentally dictated by the first backend.
-
-Do not implement the production compiler in a throwaway stack. A bounded experiment is acceptable only if it answers a specific question and is explicitly labelled non-production.
+See `decisions/0003-rust-compiler-core-and-semantic-ir.md` and `docs/TECHNOLOGY_DECISION_BRIEF.md`. Do not casually reopen accepted choices; a reversal requires new evidence and a superseding ADR.
 
 ## 7. Language design status
 
-The language design is a draft. No stable syntax, grammar, type system, memory model, error model, concurrency model, or ABI has been finalized.
+The first normative subset is specified in `spec/V0.1_LANGUAGE_SPEC.md` (DM-LANG-0.1). Its grammar extract is `spec/V0.1_GRAMMAR.ebnf.md`.
 
-Open design questions include:
-- Memory/resource model.
-- Mutability and ownership.
-- Static typing, inference, generics, interfaces/traits.
-- Effects and side effects.
-- Error handling.
-- Concurrency and cancellation.
-- Modules and packages.
-- Metaprogramming and compile-time execution.
-- Unsafe code and FFI.
-- Editions, compatibility, and ABI.
+The v0.1 subset defines one `main` function, immutable local `let` bindings, `i64`, integer arithmetic, and a terminal return. It defines lexical rules, grammar, precedence, static name rules, checked arithmetic, division/remainder behavior, diagnostics, source spans, typed IR expectations, and conformance examples.
 
-See `spec/LANGUAGE_DESIGN.md`. Do not treat illustrative syntax as valid or stable.
+This is a narrow draft for implementation, not the complete future Darkmatter language. The memory/resource model, mutability beyond immutable locals, generics, effects, errors beyond v0.1 runtime traps, concurrency, modules, FFI, and ABI remain open or deferred. Do not infer support for features outside the specification.
 
 ## 8. First milestone
 
-The v0.1 goal is a narrow but real end-to-end vertical slice using the selected long-term foundation:
+The v0.1 implementation goal is a narrow but real end-to-end vertical slice using the accepted Rust foundation and the normative DM-LANG-0.1 subset:
 
-1. Minimal project manifest.
-2. Small specified language subset.
-3. Lexer and parser with source spans.
-4. Name resolution and static type checking.
-5. Documented typed IR with verifier.
-6. One initial execution target, selected by ADR.
-7. Minimal CLI.
-8. Useful diagnostics for invalid programs.
-9. Positive and negative tests in reproducible CI.
+1. Single UTF-8 source file.
+2. Lexer and parser with source spans.
+3. Name resolution and semantic validation.
+4. Darkmatter typed IR and independent verifier.
+5. Reference interpreter with checked i64 arithmetic.
+6. Minimal CLI for checking and running.
+7. Useful compile-time and runtime diagnostics.
+8. Positive, negative, edge-case, and end-to-end tests.
+9. Reproducible build and CI.
 
 Do not attempt all platforms, a complete IDE, a production package registry, or autonomous AI development in v0.1.
 
