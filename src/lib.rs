@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod v02;
+
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
