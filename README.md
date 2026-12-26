@@ -75,3 +75,8 @@ No license has been selected yet. Until a license is added, standard copyright r
 ## Compiler foundation
 
 The compiler core is planned in Rust, with a Darkmatter-owned typed IR and a permanent reference interpreter. Native code generation remains a separate backend decision; LLVM is the leading candidate, while MLIR is deferred until justified by concrete requirements. See the technology decision brief, compiler blueprint, and ADR 0003.
+
+
+## v0.1 language specification
+
+The first normative language subset is defined in [DM-LANG-0.1](spec/V0.1_LANGUAGE_SPEC.md), with a [grammar extract](spec/V0.1_GRAMMAR.ebnf.md). It defines a single `main` function, immutable local bindings, i64 arithmetic, checked runtime behavior, diagnostics, and conformance examples. The compiler implementation has not started yet.
