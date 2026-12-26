@@ -848,7 +848,9 @@ mod tests {
         let invalid = "fn main() -> i64 { return café; }";
         let errors = parse(invalid).unwrap_err();
         let invalid_character = errors.iter().find(|error| error.code == "DM1001").unwrap();
-        let span = invalid_character.span.expect("invalid UTF-8 character needs a span");
+        let span = invalid_character
+            .span
+            .expect("invalid UTF-8 character needs a span");
         assert_eq!(&invalid[span.start..span.end], "é");
         assert_eq!(span.start, invalid.find('é').unwrap());
     }
@@ -858,9 +860,11 @@ mod tests {
         let source = format!("{} fn main() -> i64 {{ return 42; }}", "@".repeat(80));
         let errors = parse(&source).unwrap_err();
         assert_eq!(errors.len(), MAX_DIAGNOSTICS + 1);
-        assert!(errors[..MAX_DIAGNOSTICS]
-            .iter()
-            .all(|error| error.code == "DM1001"));
+        assert!(
+            errors[..MAX_DIAGNOSTICS]
+                .iter()
+                .all(|error| error.code == "DM1001")
+        );
         assert_eq!(errors[MAX_DIAGNOSTICS].code, "DM9001");
     }
 
@@ -2530,8 +2534,7 @@ mod interpreter_tests {
 
     #[test]
     fn accepts_exactly_256_active_frames_and_rejects_the_next_call() {
-        let source =
-            "fn recurse(n: i64) -> i64 { return if n == 0 { 42 } else { recurse(n - 1) }; } fn main() -> i64 { return recurse(254); }";
+        let source = "fn recurse(n: i64) -> i64 { return if n == 0 { 42 } else { recurse(n - 1) }; } fn main() -> i64 { return recurse(254); }";
         assert_eq!(run(source), Ok(42));
 
         let one_too_deep = source.replace("recurse(254)", "recurse(255)");
