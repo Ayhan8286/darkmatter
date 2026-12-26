@@ -4,7 +4,7 @@
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is open with green CI. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -221,7 +221,8 @@ The language is now end-to-end usable through the reference interpreter. Issue #
 
 This section supersedes earlier "next action" statements in this historical document.
 
-**Current main commit after PR #20:** `c6fe79c6126f072d9de1cd1bb9261c2bb61f8a32`  
+**PR #21 merge commit:** `b952fed706a5095dc3b2ecb109a79343f52553be`  
+**Latest documentation commit before this correction:** `97b84b5b377d099b230f46cd22d5a2a7c4a5ff6d`  
 **PR #20:** https://github.com/Ayhan8286/darkmatter/pull/20 — merged.  
 **Main CI run #175:** https://github.com/Ayhan8286/darkmatter/actions/runs/51943326642 — passed formatting, Clippy, all tests, and CLI smoke checks.
 
