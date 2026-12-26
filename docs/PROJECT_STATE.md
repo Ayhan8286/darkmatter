@@ -109,3 +109,11 @@ Required outputs:
 - Opened issue #1 for compiler foundation evaluation.
 
 No compiler code was implemented in this session.
+
+## 8. Compiler foundation decision — 2026-12-26
+
+ADR 0003 accepted Rust for compiler and core developer tooling, a Darkmatter-owned typed semantic IR, and a permanent reference interpreter for verified IR. Backend abstraction preserves future native/portable targets. LLVM remains the leading native-backend candidate, not yet integrated or version-pinned. MLIR is deferred until concrete advanced dataflow/tensor/heterogeneous-compute needs justify it.
+
+New documents: docs/TECHNOLOGY_DECISION_BRIEF.md, docs/COMPILER_BLUEPRINT.md, and decisions/0003-rust-compiler-core-and-semantic-ir.md.
+
+No compiler source code has been implemented yet. The next task is to define a minimal language semantics/grammar slice and then implement the Rust workspace's first end-to-end compiler/interpreter path.
