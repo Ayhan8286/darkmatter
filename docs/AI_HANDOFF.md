@@ -49,7 +49,7 @@ Do not add parameters, multiple functions, booleans, strings, mutation, loops, c
 Repository files:
 - `Cargo.toml`, `Cargo.lock`
 - `rust-toolchain.toml` (Rust 1.101.0)
-- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 38 unit tests)
+- `src/lib.rs` (lexer, parser, semantic resolution, typed IR, verifier, interpreter, 39 unit tests)
 - `src/main.rs` (CLI)
 - `examples/hello.dm`
 - `tests/conformance.rs` and 10 fixture files
@@ -90,7 +90,7 @@ Improve compiler diagnostics and parser error recovery without changing DM-LANG-
 - New API: `compile_diagnostics` returns a vector of diagnostics; existing `compile` remains source-compatible and returns the first diagnostic.
 - Lexer aggregation, statement-level `let` recovery, semantic aggregation, CLI multi-error output, and resource limits have been implemented in the branch.
 - Resource limits currently encoded in implementation: 1 MiB source, 65,536 tokens, 128 nested parentheses, 512 expression nodes, and 64 diagnostics plus one suppression notice.
-- Added tests for multiple lexical, syntax, and semantic errors, unexpected EOF without cascading diagnostics, UTF-8 spans, a diagnostic cap, and resource limits. The branch contains 38 unit tests and the existing 3 integration tests; execution is pending.
+- Added tests for multiple lexical, syntax, and semantic errors, unexpected EOF without cascading diagnostics, duplicate-plus-unresolved diagnostics in one binding, UTF-8 spans, a diagnostic cap, and resource limits. The branch contains 38 unit tests and the existing 3 integration tests; execution is pending.
 - **CI is pending/unobserved.** No Rust compiler is installed in the working environment, and the GitHub connector currently returns no workflow runs or commit statuses for the PR head. Do not claim the branch compiles or tests pass until a GitHub Actions run confirms it.
 
 ## 9. Open decisions intentionally deferred
