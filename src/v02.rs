@@ -1841,7 +1841,7 @@ fn execute_function(
     let mut locals = arguments;
     for (argument, parameter) in locals.iter().zip(&function.parameters) {
         let matches_type = matches!(
-            (argument, parameter.ty),
+            (*argument, parameter.ty),
             (RuntimeValue::I64(_), Type::I64) | (RuntimeValue::Bool(_), Type::Bool)
         );
         if !matches_type {
