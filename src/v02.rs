@@ -1635,7 +1635,6 @@ mod semantic_tests {
     }
 }
 
-
 const MAX_CALL_DEPTH: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1688,18 +1687,20 @@ fn evaluate_typed_expression(
                     active_frames,
                 )?);
             }
-            execute_function(*function_index, values, expression.span, program, active_frames)
+            execute_function(
+                *function_index,
+                values,
+                expression.span,
+                program,
+                active_frames,
+            )
         }
         TypedExprKind::Negate {
             value,
             operator_span,
         } => {
-            let RuntimeValue::I64(value) = evaluate_typed_expression(
-                value,
-                locals,
-                program,
-                active_frames,
-            )?
+            let RuntimeValue::I64(value) =
+                evaluate_typed_expression(value, locals, program, active_frames)?
             else {
                 return Err(runtime_error(
                     "DM5001",
@@ -1707,9 +1708,10 @@ fn evaluate_typed_expression(
                     *operator_span,
                 ));
             };
-            value.checked_neg().map(RuntimeValue::I64).ok_or_else(|| {
-                runtime_error("DM4001", "integer negation overflow", *operator_span)
-            })
+            value
+                .checked_neg()
+                .map(RuntimeValue::I64)
+                .ok_or_else(|| runtime_error("DM4001", "integer negation overflow", *operator_span))
         }
         TypedExprKind::Binary {
             op,
@@ -1726,12 +1728,8 @@ fn evaluate_typed_expression(
             then_value,
             else_value,
         } => {
-            let RuntimeValue::Bool(condition) = evaluate_typed_expression(
-                condition,
-                locals,
-                program,
-                active_frames,
-            )?
+            let RuntimeValue::Bool(condition) =
+                evaluate_typed_expression(condition, locals, program, active_frames)?
             else {
                 return Err(runtime_error(
                     "DM5001",
@@ -1768,20 +1766,16 @@ fn evaluate_binary(
             .checked_mul(b)
             .map(RuntimeValue::I64)
             .ok_or_else(|| overflow("integer multiplication overflow")),
-        (BinaryOp::Divide, RuntimeValue::I64(_), RuntimeValue::I64(0)) => Err(runtime_error(
-            "DM4002",
-            "division by zero",
-            operator_span,
-        )),
+        (BinaryOp::Divide, RuntimeValue::I64(_), RuntimeValue::I64(0)) => {
+            Err(runtime_error("DM4002", "division by zero", operator_span))
+        }
         (BinaryOp::Divide, RuntimeValue::I64(a), RuntimeValue::I64(b)) => a
             .checked_div(b)
             .map(RuntimeValue::I64)
             .ok_or_else(|| overflow("integer division overflow")),
-        (BinaryOp::Remainder, RuntimeValue::I64(_), RuntimeValue::I64(0)) => Err(runtime_error(
-            "DM4003",
-            "remainder by zero",
-            operator_span,
-        )),
+        (BinaryOp::Remainder, RuntimeValue::I64(_), RuntimeValue::I64(0)) => {
+            Err(runtime_error("DM4003", "remainder by zero", operator_span))
+        }
         (BinaryOp::Remainder, RuntimeValue::I64(a), RuntimeValue::I64(b)) => a
             .checked_rem(b)
             .map(RuntimeValue::I64)
@@ -1855,20 +1849,10 @@ fn execute_function(
 
     let frame_depth = active_frames + 1;
     for binding in &function.bindings {
-        let value = evaluate_typed_expression(
-            &binding.value,
-            &locals,
-            program,
-            frame_depth,
-        )?;
+        let value = evaluate_typed_expression(&binding.value, &locals, program, frame_depth)?;
         locals.push(value);
     }
-    evaluate_typed_expression(
-        &function.return_value,
-        &locals,
-        program,
-        frame_depth,
-    )
+    evaluate_typed_expression(&function.return_value, &locals, program, frame_depth)
 }
 
 /// Execute verified v0.2 IR with checked i64 arithmetic and bounded call depth.
@@ -1879,7 +1863,9 @@ pub fn interpret(program: &TypedProgram) -> Result<i64, RuntimeError> {
         let span = program
             .functions
             .get(program.entry_function)
-            .map_or(Span { start: 0, end: 0 }, |function| function.return_value.span);
+            .map_or(Span { start: 0, end: 0 }, |function| {
+                function.return_value.span
+            });
         runtime_error(
             "DM5001",
             format!("refusing to interpret unverified IR: {message}"),
@@ -1888,13 +1874,7 @@ pub fn interpret(program: &TypedProgram) -> Result<i64, RuntimeError> {
     })?;
 
     let entry = &program.functions[program.entry_function];
-    match execute_function(
-        program.entry_function,
-        Vec::new(),
-        entry.span,
-        program,
-        0,
-    )? {
+    match execute_function(program.entry_function, Vec::new(), entry.span, program, 0)? {
         RuntimeValue::I64(value) => Ok(value),
         RuntimeValue::Bool(_) => Err(runtime_error(
             "DM5001",
@@ -1916,7 +1896,9 @@ mod interpreter_tests {
     #[test]
     fn interprets_multiple_functions_and_direct_calls() {
         assert_eq!(
-            run("fn main() -> i64 { return sum(20, 22); } fn sum(a: i64, b: i64) -> i64 { return a + b; }"),
+            run(
+                "fn main() -> i64 { return sum(20, 22); } fn sum(a: i64, b: i64) -> i64 { return a + b; }"
+            ),
             Ok(42)
         );
     }
@@ -1924,7 +1906,9 @@ mod interpreter_tests {
     #[test]
     fn interprets_boolean_values_comparisons_and_conditionals() {
         assert_eq!(
-            run("fn main() -> i64 { let positive = 5 > 0; return if positive == true { 42 } else { 0 }; }"),
+            run(
+                "fn main() -> i64 { let positive = 5 > 0; return if positive == true { 42 } else { 0 }; }"
+            ),
             Ok(42)
         );
         assert_eq!(
@@ -1951,10 +1935,7 @@ mod interpreter_tests {
         let program = compile(source).unwrap();
         let error = interpret(&program).unwrap_err();
         assert_eq!(error.code, "DM4001");
-        assert_eq!(
-            &source[error.span.start..error.span.end],
-            "+"
-        );
+        assert_eq!(&source[error.span.start..error.span.end], "+");
     }
 
     #[test]
@@ -1978,10 +1959,7 @@ mod interpreter_tests {
         let program = compile(source).unwrap();
         let error = interpret(&program).unwrap_err();
         assert_eq!(error.code, "DM4004");
-        assert_eq!(
-            &source[error.span.start..error.span.end],
-            "recurse(n + 1)"
-        );
+        assert_eq!(&source[error.span.start..error.span.end], "recurse(n + 1)");
     }
 
     #[test]
