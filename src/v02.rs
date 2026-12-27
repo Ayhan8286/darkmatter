@@ -2902,6 +2902,22 @@ mod interpreter_tests {
     }
 
     #[test]
+    fn preserves_left_associativity_and_mixed_comparison_precedence() {
+        assert_eq!(
+            run("fn main() -> i64 { return 20 - 5 - 3; }"),
+            Ok(12)
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return if true == 2 < 3 { 42 } else { 0 }; }"),
+            Ok(42)
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return if (1 < 2) == (2 < 3) { 42 } else { 0 }; }"),
+            Ok(42)
+        );
+    }
+
+    #[test]
     fn executes_recursive_and_mutually_recursive_functions() {
         let source = "fn even(n: i64) -> bool { return if n == 0 { true } else { odd(n - 1) }; } fn odd(n: i64) -> bool { return if n == 0 { false } else { even(n - 1) }; } fn main() -> i64 { return if even(10) { 42 } else { 0 }; }";
         assert_eq!(run(source), Ok(42));
