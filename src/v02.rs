@@ -1993,6 +1993,72 @@ mod semantic_tests {
     }
 
     #[test]
+    fn reports_semantic_diagnostic_primary_spans_for_each_category() {
+        let cases = [
+            (
+                "fn helper() -> i64 { return 0; }",
+                "DM3001",
+                "",
+            ),
+            (
+                "fn main(value: i64) -> i64 { return value; }",
+                "DM3001",
+                "main",
+            ),
+            (
+                "fn main() -> i64 { let value = 1; let value = 2; return 0; }",
+                "DM3002",
+                "value",
+            ),
+            (
+                "fn main() -> i64 { return missing; }",
+                "DM3003",
+                "missing",
+            ),
+            (
+                "fn main() -> i64 { return 0; } fn main() -> i64 { return 1; }",
+                "DM3005",
+                "main",
+            ),
+            (
+                "fn helper(x: i64, x: i64) -> i64 { return x; } fn main() -> i64 { return 0; }",
+                "DM3006",
+                "x",
+            ),
+            (
+                "fn main() -> i64 { return missing(); }",
+                "DM3007",
+                "missing",
+            ),
+            (
+                "fn helper(a: i64, b: i64) -> i64 { return a; } fn main() -> i64 { return helper(1); }",
+                "DM3008",
+                "helper",
+            ),
+            (
+                "fn main() -> i64 { return true + 1; }",
+                "DM3009",
+                "true",
+            ),
+        ];
+
+        for (source, expected_code, expected_token) in cases {
+            let errors = compile(source).expect_err("source must produce a semantic diagnostic");
+            assert_eq!(errors[0].code, expected_code, "wrong code for {source}");
+            let span = errors[0]
+                .span
+                .expect("semantic diagnostic must have a primary span");
+            let expected_start = source.rfind(expected_token).unwrap();
+            assert_eq!(span.start, expected_start, "wrong start for {source}");
+            assert_eq!(
+                &source[span.start..span.end],
+                expected_token,
+                "wrong primary token for {source}"
+            );
+        }
+    }
+
+    #[test]
     fn checks_operator_operand_types() {
         assert_eq!(
             run_compile("fn main() -> i64 { return true + 1; }").unwrap_err(),
@@ -2777,6 +2843,43 @@ mod interpreter_tests {
         let program = compile(&source).unwrap();
         let error = interpret(&program).unwrap_err();
         assert_eq!(error.code, "DM4004");
+    }
+
+    #[test]
+    fn runtime_arithmetic_diagnostics_point_to_the_failing_operator() {
+        let cases = [
+            (
+                "fn main() -> i64 { return 9223372036854775807 + 1; }",
+                "DM4001",
+                "+",
+            ),
+            ("fn main() -> i64 { return 5 / 0; }", "DM4002", "/"),
+            ("fn main() -> i64 { return 5 % 0; }", "DM4003", "%"),
+        ];
+
+        for (source, expected_code, expected_operator) in cases {
+            let program = compile(source).unwrap();
+            let error = interpret(&program).expect_err("runtime operation must fail");
+            assert_eq!(error.code, expected_code);
+            assert_eq!(
+                &source[error.span.start..error.span.end],
+                expected_operator
+            );
+        }
+    }
+
+    #[test]
+    fn refusing_unverified_ir_reports_the_entry_expression_span() {
+        let source = "fn main() -> i64 { return 42; }";
+        let mut program = compile(source).unwrap();
+        program.functions[0].return_value.ty = Type::Bool;
+
+        let error = interpret(&program).expect_err("tampered typed IR must be rejected");
+        assert_eq!(error.code, "DM5001");
+        assert_eq!(
+            &source[error.span.start..error.span.end],
+            "42"
+        );
     }
 
     #[test]
