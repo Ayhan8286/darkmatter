@@ -236,7 +236,7 @@ This section supersedes the earlier 10A–10E "next task" notes.
 - Remaining: finish spec-to-test coverage for all diagnostics/spans/accumulation caps, semantic/runtime edge cases, malformed typed IR signatures/calls/branches, verifier parameter/local/node limits, and confirm latest main CI before closing issue #15.
 - ADR 0003 remains accepted: Rust compiler host, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
 
-Always inspect live repository, issue #15, PR #21, and latest CI before continuing. The local container lacks Rust/Cargo; do not claim local Rust tests.
+Always inspect the live repository, active design issue #38, relevant open PRs, and latest CI before continuing. The local container lacks Rust/Cargo; do not claim local Rust tests.
 
 
 ## 10G. v0.2 conformance matrix and test expansion (2026-12-26)
