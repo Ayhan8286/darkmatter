@@ -1064,7 +1064,11 @@ mod tests {
         assert_eq!(errors[0].code, "DM1005");
         let span = errors[0].span.unwrap();
         assert_eq!(&source[span.start..span.end], "let");
-        let excess_let = source.match_indices("let").nth(MAX_LOCALS - MAX_PARAMETERS).unwrap().0;
+        let excess_let = source
+            .match_indices("let")
+            .nth(MAX_LOCALS - MAX_PARAMETERS)
+            .unwrap()
+            .0;
         assert_eq!(span.start, excess_let);
     }
 
@@ -2352,11 +2356,7 @@ mod semantic_tests {
         helper.local_types = vec![Type::I64; MAX_LOCALS + 1];
         program.functions.push(helper);
 
-        assert!(
-            verify_typed(&program)
-                .unwrap_err()
-                .contains("local count")
-        );
+        assert!(verify_typed(&program).unwrap_err().contains("local count"));
     }
 
     #[test]
