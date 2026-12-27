@@ -913,7 +913,9 @@ mod tests {
     fn allows_mixed_precedence_comparison_and_equality() {
         assert!(parse("fn main() -> i64 { return if 1 < 2 == true { 1 } else { 0 }; }").is_ok());
         assert!(parse("fn main() -> i64 { return if true == 2 < 3 { 1 } else { 0 }; }").is_ok());
-        assert!(parse("fn main() -> i64 { return if (1 < 2) == (2 < 3) { 1 } else { 0 }; }").is_ok());
+        assert!(
+            parse("fn main() -> i64 { return if (1 < 2) == (2 < 3) { 1 } else { 0 }; }").is_ok()
+        );
     }
 
     #[test]
