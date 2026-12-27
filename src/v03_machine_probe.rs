@@ -14,6 +14,7 @@ struct Limits {
     max_slots_per_frame: usize,
     max_frame_slots: usize,
     max_temporary_slots: usize,
+    max_temporary_scopes: usize,
     max_task_entries: usize,
     max_total_slots: usize,
 }
@@ -22,6 +23,7 @@ struct Limits {
 struct Usage {
     frame_slots: usize,
     temporary_slots: usize,
+    temporary_scopes: usize,
     task_entries: usize,
 }
 
@@ -57,7 +59,7 @@ struct Frame {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct TempRange {
-    start: usize,
+    scope_index: usize,
     len: usize,
 }
 
@@ -84,7 +86,7 @@ struct Machine {
     usage: Rc<RefCell<Usage>>,
     frames: Vec<Frame>,
     tasks: Vec<Task>,
-    temporary_cells: Rc<RefCell<Vec<Cell>>>,
+    temporary_regions: Rc<RefCell<Vec<Vec<Cell>>>>,
     fuel_remaining: u64,
 }
 
@@ -95,7 +97,7 @@ impl Machine {
             usage: Rc::new(RefCell::new(Usage::default())),
             frames: Vec::new(),
             tasks: Vec::new(),
-            temporary_cells: Rc::new(RefCell::new(Vec::new())),
+            temporary_regions: Rc::new(RefCell::new(Vec::new())),
             fuel_remaining: fuel,
         }
     }
@@ -113,7 +115,15 @@ impl Machine {
     }
 
     fn temporary_len(&self) -> usize {
-        self.temporary_cells.borrow().len()
+        self.temporary_regions
+            .borrow()
+            .iter()
+            .map(Vec::len)
+            .sum()
+    }
+
+    fn temporary_scope_depth(&self) -> usize {
+        self.temporary_regions.borrow().len()
     }
 
     fn fuel_remaining(&self) -> u64 {
@@ -291,31 +301,46 @@ impl Machine {
         }
         self.check_total(current.frame_slots, next_temporary)?;
 
-        let start = self.temporary_len();
-        let end = start
-            .checked_add(slots)
+        let next_scope_count = current
+            .temporary_scopes
+            .checked_add(1)
             .ok_or(MachineError::ArithmeticOverflow)?;
-        self.temporary_cells
-            .borrow_mut()
+        if next_scope_count > self.limits.max_temporary_scopes {
+            return Err(MachineError::TemporaryLimit {
+                requested: next_scope_count,
+                limit: self.limits.max_temporary_scopes,
+            });
+        }
+
+        let mut cells = Vec::new();
+        cells
             .try_reserve_exact(slots)
             .map_err(|_| MachineError::AllocationFailed)?;
-        self.temporary_cells
+        cells.resize(slots, Cell::Empty);
+        let start = self.temporary_scope_depth();
+        self.temporary_regions
             .borrow_mut()
-            .resize(end, Cell::Empty);
-        self.usage.borrow_mut().temporary_slots = next_temporary;
+            .try_reserve(1)
+            .map_err(|_| MachineError::AllocationFailed)?;
+        self.temporary_regions.borrow_mut().push(cells);
+        {
+            let mut usage = self.usage.borrow_mut();
+            usage.temporary_slots = next_temporary;
+            usage.temporary_scopes = next_scope_count;
+        }
 
-        // Drop releases both the logical reservation and its live cells,
-        // including on early return or panic. Nested scopes must be LIFO.
+        // Each scope owns a separate buffer. Dropping it releases that buffer
+        // and its logical reservation, including on errors or panic unwinding.
         let scope = TemporaryScope {
             usage: Rc::clone(&self.usage),
-            cells: Rc::clone(&self.temporary_cells),
+            regions: Rc::clone(&self.temporary_regions),
             start,
             slots,
         };
         let result = operation(
             self,
             TempRange {
-                start,
+                scope_index: start,
                 len: slots,
             },
         );
@@ -327,13 +352,10 @@ impl Machine {
         if index >= range.len {
             return Err(MachineError::InvalidTemporary);
         }
-        let absolute = range
-            .start
-            .checked_add(index)
-            .ok_or(MachineError::InvalidTemporary)?;
-        self.temporary_cells
+        self.temporary_regions
             .borrow()
-            .get(absolute)
+            .get(range.scope_index)
+            .and_then(|cells| cells.get(index))
             .copied()
             .ok_or(MachineError::InvalidTemporary)
     }
@@ -348,18 +370,20 @@ impl Machine {
         if index >= range.len {
             return Err(MachineError::InvalidTemporary);
         }
-        let absolute = range
-            .start
-            .checked_add(index)
-            .ok_or(MachineError::InvalidTemporary)?;
-        if absolute >= self.temporary_len() {
+        if self
+            .temporary_regions
+            .borrow()
+            .get(range.scope_index)
+            .and_then(|cells| cells.get(index))
+            .is_none()
+        {
             return Err(MachineError::InvalidTemporary);
         }
         self.charge(fuel_cost)?;
-        let cell = self
-            .temporary_cells
-            .borrow_mut()
-            .get_mut(absolute)
+        let mut regions = self.temporary_regions.borrow_mut();
+        let cell = regions
+            .get_mut(range.scope_index)
+            .and_then(|cells| cells.get_mut(index))
             .ok_or(MachineError::InvalidTemporary)?;
         *cell = value;
         Ok(())
@@ -368,19 +392,23 @@ impl Machine {
 
 struct TemporaryScope {
     usage: Rc<RefCell<Usage>>,
-    cells: Rc<RefCell<Vec<Cell>>>,
+    regions: Rc<RefCell<Vec<Vec<Cell>>>>,
     start: usize,
     slots: usize,
 }
 
 impl Drop for TemporaryScope {
     fn drop(&mut self) {
-        self.cells.borrow_mut().truncate(self.start);
+        self.regions.borrow_mut().truncate(self.start);
         let mut usage = self.usage.borrow_mut();
         usage.temporary_slots = usage
             .temporary_slots
             .checked_sub(self.slots)
             .expect("temporary storage accounting invariant");
+        usage.temporary_scopes = usage
+            .temporary_scopes
+            .checked_sub(1)
+            .expect("temporary scope accounting invariant");
     }
 }
 
@@ -391,6 +419,7 @@ fn test_machine() -> Machine {
             max_slots_per_frame: 8,
             max_frame_slots: 24,
             max_temporary_slots: 12,
+            max_temporary_scopes: 4,
             max_task_entries: 8,
             max_total_slots: 30,
         },
@@ -410,18 +439,22 @@ fn nested_temporary_scopes_release_in_lifo_order() {
                 .unwrap();
             machine.with_temporary(3, |machine, inner| {
                 assert_eq!(machine.temporary_len(), 7);
+                assert_eq!(machine.temporary_scope_depth(), 2);
                 assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::I64(17)));
                 machine.write_temporary(inner, 2, Cell::Bool(true), 1)?;
                 Ok(())
             })?;
             assert_eq!(machine.temporary_len(), 4);
+            assert_eq!(machine.temporary_scope_depth(), 1);
             assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::I64(17)));
             Ok(())
         })
         .unwrap();
 
     assert_eq!(machine.temporary_len(), 0);
+    assert_eq!(machine.temporary_scope_depth(), 0);
     assert_eq!(machine.usage().temporary_slots, 0);
+    assert_eq!(machine.usage().temporary_scopes, 0);
     assert_eq!(machine.usage().frame_slots, 8);
 }
 
@@ -432,7 +465,9 @@ fn temporary_scope_releases_on_error_and_panic() {
         machine.with_temporary(5, |_machine, _range| Err(MachineError::InvalidTemporary));
     assert_eq!(failed, Err(MachineError::InvalidTemporary));
     assert_eq!(machine.temporary_len(), 0);
+    assert_eq!(machine.temporary_scope_depth(), 0);
     assert_eq!(machine.usage().temporary_slots, 0);
+    assert_eq!(machine.usage().temporary_scopes, 0);
 
     let panic_result = catch_unwind(AssertUnwindSafe(|| {
         let _ = machine.with_temporary(6, |_machine, _range| -> Result<(), MachineError> {
@@ -441,7 +476,9 @@ fn temporary_scope_releases_on_error_and_panic() {
     }));
     assert!(panic_result.is_err());
     assert_eq!(machine.temporary_len(), 0);
+    assert_eq!(machine.temporary_scope_depth(), 0);
     assert_eq!(machine.usage().temporary_slots, 0);
+    assert_eq!(machine.usage().temporary_scopes, 0);
 }
 
 #[test]
