@@ -65,7 +65,6 @@ enum Error {
     TotalSlotLimit { requested: usize, limit: usize },
     TaskLimit,
     EmptyFrameStack,
-    EmptyTemporaryStack,
     InvalidLocal,
     InvalidTemporary,
     NonLifoFrameReturn,
@@ -373,8 +372,10 @@ fn nested_frames_share_one_arena_and_release_only_the_callee_suffix() {
     machine.write_local(0, 0, Cell::I64(41), 1).unwrap();
     let caller_base = machine.frames[0].base;
 
-    machine.push_frame(2, 0, 8).unwrap();
+    machine.push_frame(2, 7, 8).unwrap();
     machine.write_local(1, 0, Cell::I64(99), 1).unwrap();
+    assert_eq!(machine.frames[1].function_id, 2);
+    assert_eq!(machine.frames[1].program_counter, 7);
     assert_eq!(machine.arena.len(), 16);
 
     machine.pop_frame().unwrap();
@@ -408,6 +409,7 @@ fn nested_temporary_scopes_release_in_lifo_order() {
     machine
         .with_temporary(4, |machine, outer| {
             machine.write_temporary(outer, 0, Cell::I64(12), 1)?;
+            assert_eq!(machine.temporary_scopes[0].frame_depth, 1);
             machine.with_temporary(3, |machine, inner| {
                 assert_eq!(machine.arena.len(), 9);
                 machine.write_temporary(inner, 2, Cell::Bool(true), 1)?;
