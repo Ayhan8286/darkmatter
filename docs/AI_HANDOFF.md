@@ -20,6 +20,10 @@ This handoff is intended to let a new chat, AI model, or contributor continue wi
 
 ## 2. Project identity and accepted architecture
 
+Darkmatter's owner-approved mission (2026-12-28) is to build an open, verifiable, AI-native foundation that unifies software creation and scientific computing, accelerates AI development, and expands humanity's ability to solve difficult problems. The long-term ambition includes a compounding loop: Darkmatter helps people build better AI systems, and increasingly capable AI systems help people improve Darkmatter. Treat this as a hypothesis to validate with measurable results, not a guarantee of exponential progress.
+
+The ecosystem aims to unify application/web/backend/mobile/desktop/systems/cloud development, machine learning, AI model development, and scientific computing through shared foundations and interoperability. See `docs/MISSION.md` for principles and success measures. This broad mission does not change accepted architecture or current implementation scope.
+
 Darkmatter is an AI-native universal software ecosystem. DM-LANG and its compiler are foundational, not the whole product.
 
 ADR 0003 remains accepted:
