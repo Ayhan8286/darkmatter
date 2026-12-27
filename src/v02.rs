@@ -851,6 +851,8 @@ mod tests {
             errors.iter().filter(|error| error.code == "DM9001").count(),
             1
         );
+        let suppression_span = errors[MAX_DIAGNOSTICS].span.unwrap();
+        assert_eq!(&source[suppression_span.start..suppression_span.end], ";");
     }
 
     #[test]
@@ -954,6 +956,9 @@ mod tests {
                 .all(|error| error.code == "DM1001")
         );
         assert_eq!(errors[MAX_DIAGNOSTICS].code, "DM9001");
+        let suppression_span = errors[MAX_DIAGNOSTICS].span.unwrap();
+        assert_eq!(&source[suppression_span.start..suppression_span.end], "@");
+        assert_eq!(suppression_span.start, MAX_DIAGNOSTICS);
     }
 
     #[test]
@@ -979,13 +984,62 @@ mod tests {
     }
 
     #[test]
-    fn enforces_expression_node_limit() {
-        let expression = (0..MAX_EXPRESSION_NODES)
-            .map(|_| "1")
+    fn structural_resource_limit_diagnostics_point_to_the_excess_token() {
+        let declarations = "fn f() -> i64 { return 0; }".repeat(MAX_FUNCTIONS);
+        let function_source = format!("{declarations}fn main() -> i64 {{ return 0; }}");
+        let function_error = parse(&function_source).unwrap_err();
+        assert_eq!(function_error[0].code, "DM1005");
+        let function_span = function_error[0].span.unwrap();
+        assert_eq!(
+            &function_source[function_span.start..function_span.end],
+            "fn"
+        );
+
+        let parameters = (0..=MAX_PARAMETERS)
+            .map(|index| format!("p{index}: i64"))
             .collect::<Vec<_>>()
-            .join(" + ");
+            .join(", ");
+        let parameter_source = format!("fn main({parameters}) -> i64 {{ return 0; }}");
+        let parameter_error = parse(&parameter_source).unwrap_err();
+        assert_eq!(parameter_error[0].code, "DM1005");
+        let parameter_span = parameter_error[0].span.unwrap();
+        assert_eq!(
+            &parameter_source[parameter_span.start..parameter_span.end],
+            "p64"
+        );
+
+        let locals = (0..=MAX_LOCALS)
+            .map(|index| format!("let v{index} = 0;"))
+            .collect::<String>();
+        let local_source = format!("fn main() -> i64 {{ {locals} return 0; }}");
+        let local_error = parse(&local_source).unwrap_err();
+        assert_eq!(local_error[0].code, "DM1005");
+        let local_span = local_error[0].span.unwrap();
+        assert_eq!(&local_source[local_span.start..local_span.end], "let");
+    }
+
+    #[test]
+    fn enforces_expression_node_limit_with_a_balanced_tree_and_reports_its_span() {
+        fn balanced_sum(leaves: usize) -> String {
+            if leaves == 1 {
+                return "1".to_owned();
+            }
+            let left_leaves = leaves / 2;
+            format!(
+                "({} + {})",
+                balanced_sum(left_leaves),
+                balanced_sum(leaves - left_leaves)
+            )
+        }
+
+        let leaves = (MAX_EXPRESSION_NODES + 2) / 2;
+        let expression = balanced_sum(leaves);
         let source = format!("fn main() -> i64 {{ return {expression}; }}");
-        assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
+        let errors = parse(&source).unwrap_err();
+        assert_eq!(errors[0].code, "DM1005");
+        let span = errors[0].span.unwrap();
+        assert_eq!(span.end - span.start, 1);
+        assert!(matches!(&source[span.start..span.end], "1" | "+"));
     }
 
     #[test]
@@ -1858,6 +1912,11 @@ mod semantic_tests {
             errors.iter().filter(|error| error.code == "DM9001").count(),
             1
         );
+        let suppression_span = errors[MAX_DIAGNOSTICS].span.unwrap();
+        assert_eq!(
+            &source[suppression_span.start..suppression_span.end],
+            "missing_64"
+        );
     }
 
     #[test]
@@ -1990,6 +2049,60 @@ mod semantic_tests {
             run_compile("fn main() -> i64 { return if true { 1 } else { false }; }").unwrap_err(),
             "DM3009"
         );
+    }
+
+    #[test]
+    fn reports_semantic_diagnostic_primary_spans_for_each_category() {
+        let cases = [
+            ("fn helper() -> i64 { return 0; }", "DM3001", ""),
+            (
+                "fn main(value: i64) -> i64 { return value; }",
+                "DM3001",
+                "main",
+            ),
+            (
+                "fn main() -> i64 { let value = 1; let value = 2; return 0; }",
+                "DM3002",
+                "value",
+            ),
+            ("fn main() -> i64 { return missing; }", "DM3003", "missing"),
+            (
+                "fn main() -> i64 { return 0; } fn main() -> i64 { return 1; }",
+                "DM3005",
+                "main",
+            ),
+            (
+                "fn helper(dup: i64, dup: i64) -> i64 { return 0; } fn main() -> i64 { return 0; }",
+                "DM3006",
+                "dup",
+            ),
+            (
+                "fn main() -> i64 { return missing(); }",
+                "DM3007",
+                "missing",
+            ),
+            (
+                "fn helper(a: i64, b: i64) -> i64 { return a; } fn main() -> i64 { return helper(1); }",
+                "DM3008",
+                "helper",
+            ),
+            ("fn main() -> i64 { return true + 1; }", "DM3009", "true"),
+        ];
+
+        for (source, expected_code, expected_token) in cases {
+            let errors = compile(source).expect_err("source must produce a semantic diagnostic");
+            assert_eq!(errors[0].code, expected_code, "wrong code for {source}");
+            let span = errors[0]
+                .span
+                .expect("semantic diagnostic must have a primary span");
+            let expected_start = source.rfind(expected_token).unwrap();
+            assert_eq!(span.start, expected_start, "wrong start for {source}");
+            assert_eq!(
+                &source[span.start..span.end],
+                expected_token,
+                "wrong primary token for {source}"
+            );
+        }
     }
 
     #[test]
@@ -2777,6 +2890,37 @@ mod interpreter_tests {
         let program = compile(&source).unwrap();
         let error = interpret(&program).unwrap_err();
         assert_eq!(error.code, "DM4004");
+    }
+
+    #[test]
+    fn runtime_arithmetic_diagnostics_point_to_the_failing_operator() {
+        let cases = [
+            (
+                "fn main() -> i64 { return 9223372036854775807 + 1; }",
+                "DM4001",
+                "+",
+            ),
+            ("fn main() -> i64 { return 5 / 0; }", "DM4002", "/"),
+            ("fn main() -> i64 { return 5 % 0; }", "DM4003", "%"),
+        ];
+
+        for (source, expected_code, expected_operator) in cases {
+            let program = compile(source).unwrap();
+            let error = interpret(&program).expect_err("runtime operation must fail");
+            assert_eq!(error.code, expected_code);
+            assert_eq!(&source[error.span.start..error.span.end], expected_operator);
+        }
+    }
+
+    #[test]
+    fn refusing_unverified_ir_reports_the_entry_expression_span() {
+        let source = "fn main() -> i64 { return 42; }";
+        let mut program = compile(source).unwrap();
+        program.functions[0].return_value.ty = Type::Bool;
+
+        let error = interpret(&program).expect_err("tampered typed IR must be rejected");
+        assert_eq!(error.code, "DM5001");
+        assert_eq!(&source[error.span.start..error.span.end], "42");
     }
 
     #[test]
