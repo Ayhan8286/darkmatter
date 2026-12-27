@@ -302,4 +302,15 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - DM1002, DM1003, and DM1004 now have exact lexical resource diagnostic spans.
 - DM1005 expression-nesting overflow now has an exact primary-span assertion.
 - The conformance matrix records code/phase/primary-span coverage for all emitted v0.2 diagnostics: DM1001–DM1005, DM2001–DM2002, DM3001–DM3003 and DM3005–DM3009, DM4001–DM4004, DM5001, and DM9001. DM3004 is reserved and not emitted.
-- Issue #15 remains open for remaining semantic/runtime edge cases and malformed-IR/verifier conformance. Do not begin native code generation yet.
+- PR #31 expands comparison/equality precedence and runtime associativity tests (CI #249). Issue #15 remains open for the remaining malformed-IR/verifier conformance audit. Do not begin native code generation yet.
+
+
+## 10M. Comparison precedence and associativity coverage expanded (2026-12-27)
+
+- PR #31: https://github.com/Ayhan8286/darkmatter/pull/31 — merged.
+- CI run #249 passed formatting, Clippy, the full Rust test suite, and CLI smoke checks on Rust 1.101.0.
+- Parser tracks equality and ordered-comparison non-associativity independently by precedence level.
+- Tests cover mixed-precedence rejection, valid operator orderings, parenthesized grouping, arithmetic left associativity, and runtime comparison precedence.
+- Conformance matrix now marks total typed-IR node-limit verifier testing covered.
+- Conditional conditions are evaluated once by the interpreter's explicit task stack. No direct behavioural test is possible because v0.2 expressions are pure and side-effect-free; this is documented in the matrix.
+- Issue #15 remains open. Next: adversarial verifier mutations for any remaining invariants, especially local type table shape and unary/binary operator operand tags.
