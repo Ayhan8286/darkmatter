@@ -121,10 +121,7 @@ fn recursive_calls_retain_caller_aggregates_until_return() {
 
     assert_eq!(stack.depth(), 3);
     assert_eq!(stack.live_slots(), 18);
-    assert_eq!(
-        stack.push(frame(1, 1)),
-        Err(FrameError::FrameLimit)
-    );
+    assert_eq!(stack.push(frame(1, 1)), Err(FrameError::FrameLimit));
 
     let returned = stack.pop().unwrap();
     assert_eq!(returned.function_id, 1);
@@ -192,8 +189,5 @@ fn explicit_program_counter_changes_only_top_frame() {
 fn empty_stack_operations_are_reported() {
     let mut stack = FrameStack::new(test_limits());
     assert_eq!(stack.pop(), Err(FrameError::EmptyStack));
-    assert_eq!(
-        stack.set_program_counter(1),
-        Err(FrameError::EmptyStack)
-    );
+    assert_eq!(stack.set_program_counter(1), Err(FrameError::EmptyStack));
 }
