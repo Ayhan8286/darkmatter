@@ -33,12 +33,24 @@ struct Limits {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ArenaError {
     ArithmeticOverflow,
-    ValueLimit { requested: usize, limit: usize },
-    StorageLimit { requested_total: usize, limit: usize },
-    TemporaryLimit { requested: usize, limit: usize },
+    ValueLimit {
+        requested: usize,
+        limit: usize,
+    },
+    StorageLimit {
+        requested_total: usize,
+        limit: usize,
+    },
+    TemporaryLimit {
+        requested: usize,
+        limit: usize,
+    },
     AllocationFailed,
     InvalidRange,
-    FuelExhausted { required: u64, remaining: u64 },
+    FuelExhausted {
+        required: u64,
+        remaining: u64,
+    },
 }
 
 #[derive(Debug)]
@@ -298,7 +310,10 @@ fn fuel_exhaustion_leaves_destination_and_fuel_unchanged() {
             remaining: 2,
         })
     );
-    assert_eq!([arena.read(destination, 0), arena.read(destination, 1)], before);
+    assert_eq!(
+        [arena.read(destination, 0), arena.read(destination, 1)],
+        before
+    );
     assert_eq!(fuel, 2);
 }
 
@@ -347,9 +362,7 @@ fn zero_length_values_are_valid_and_copy_for_zero_slot_cost() {
     let empty_a = arena.allocate(0).unwrap();
     let empty_b = arena.allocate(0).unwrap();
     let mut fuel = 5;
-    arena
-        .copy_atomic(empty_a, empty_b, &mut fuel, 1)
-        .unwrap();
+    arena.copy_atomic(empty_a, empty_b, &mut fuel, 1).unwrap();
     assert_eq!(fuel, 4);
     assert_eq!(arena.live_slots(), 0);
 }
