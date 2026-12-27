@@ -946,6 +946,35 @@ mod tests {
     }
 
     #[test]
+    fn lexical_resource_diagnostics_report_exact_primary_spans() {
+        let literal = "9223372036854775808";
+        let source = format!("fn main() -> i64 {{ return {literal}; }}");
+        let integer_error = parse(&source).unwrap_err();
+        assert_eq!(integer_error[0].code, "DM1002");
+        let integer_span = integer_error[0].span.unwrap();
+        assert_eq!(&source[integer_span.start..integer_span.end], literal);
+
+        let oversized_source = " ".repeat(MAX_SOURCE_BYTES + 1);
+        let source_error = parse(&oversized_source).unwrap_err();
+        assert_eq!(source_error[0].code, "DM1003");
+        let source_span = source_error[0].span.unwrap();
+        assert_eq!(source_span.start, 0);
+        assert_eq!(source_span.end, oversized_source.len());
+        assert_eq!(
+            &oversized_source[source_span.start..source_span.end],
+            oversized_source
+        );
+
+        let token_source = "1 ".repeat(MAX_TOKENS + 1);
+        let token_error = parse(&token_source).unwrap_err();
+        assert_eq!(token_error[0].code, "DM1004");
+        let token_span = token_error[0].span.unwrap();
+        let excess_token_start = token_source.match_indices('1').nth(MAX_TOKENS).unwrap().0;
+        assert_eq!(token_span.start, excess_token_start);
+        assert_eq!(token_span.end, token_source.len());
+    }
+
+    #[test]
     fn v02_lexer_caps_diagnostics_and_reports_one_suppression_notice() {
         let source = format!("{} fn main() -> i64 {{ return 42; }}", "@".repeat(80));
         let errors = parse(&source).unwrap_err();
