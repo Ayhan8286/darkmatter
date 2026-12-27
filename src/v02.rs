@@ -2485,9 +2485,7 @@ mod semantic_tests {
         );
 
         let mut arithmetic = run_compile("fn main() -> i64 { return 1 + 2; }").unwrap();
-        if let TypedExprKind::Binary { left, .. } =
-            &mut arithmetic.functions[0].return_value.kind
-        {
+        if let TypedExprKind::Binary { left, .. } = &mut arithmetic.functions[0].return_value.kind {
             left.kind = TypedExprKind::Bool(true);
             left.ty = Type::Bool;
         } else {
@@ -2504,9 +2502,7 @@ mod semantic_tests {
     fn verifier_rejects_malformed_ordered_and_equality_operand_types() {
         let mut ordered =
             run_compile("fn main() -> i64 { return if 1 < 2 { 1 } else { 0 }; }").unwrap();
-        if let TypedExprKind::If { condition, .. } =
-            &mut ordered.functions[0].return_value.kind
-        {
+        if let TypedExprKind::If { condition, .. } = &mut ordered.functions[0].return_value.kind {
             if let TypedExprKind::Binary { left, .. } = &mut condition.kind {
                 left.kind = TypedExprKind::Bool(true);
                 left.ty = Type::Bool;
@@ -2524,9 +2520,7 @@ mod semantic_tests {
 
         let mut equality =
             run_compile("fn main() -> i64 { return if 1 == 1 { 1 } else { 0 }; }").unwrap();
-        if let TypedExprKind::If { condition, .. } =
-            &mut equality.functions[0].return_value.kind
-        {
+        if let TypedExprKind::If { condition, .. } = &mut equality.functions[0].return_value.kind {
             if let TypedExprKind::Binary { right, .. } = &mut condition.kind {
                 right.kind = TypedExprKind::Bool(true);
                 right.ty = Type::Bool;
@@ -2545,8 +2539,7 @@ mod semantic_tests {
 
     #[test]
     fn verifier_rejects_local_initializer_type_table_tampering() {
-        let mut program =
-            run_compile("fn main() -> i64 { let value = 1; return value; }").unwrap();
+        let mut program = run_compile("fn main() -> i64 { let value = 1; return value; }").unwrap();
         program.functions[0].bindings[0].ty = Type::Bool;
         program.functions[0].local_types[0] = Type::Bool;
         assert!(
