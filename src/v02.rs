@@ -2212,6 +2212,91 @@ mod semantic_tests {
     }
 
     #[test]
+    fn verifier_rejects_invalid_entry_points_and_duplicate_function_names() {
+        let mut invalid_entry_index = run_compile("fn main() -> i64 { return 0; }").unwrap();
+        invalid_entry_index.entry_function = usize::MAX;
+        assert!(
+            verify_typed(&invalid_entry_index)
+                .unwrap_err()
+                .contains("entry function index is invalid")
+        );
+
+        let mut invalid_entry_signature = run_compile("fn main() -> i64 { return 0; }").unwrap();
+        invalid_entry_signature.functions[0].return_type = Type::Bool;
+        assert!(
+            verify_typed(&invalid_entry_signature)
+                .unwrap_err()
+                .contains("entry function does not have the required")
+        );
+
+        let mut duplicate_names = run_compile(
+            "fn main() -> i64 { return 0; } fn helper() -> i64 { return 1; }",
+        )
+        .unwrap();
+        duplicate_names.functions[1].name = "main".to_owned();
+        assert!(
+            verify_typed(&duplicate_names)
+                .unwrap_err()
+                .contains("duplicate function")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_malformed_call_arity() {
+        let source = "fn main() -> i64 { return identity(1); } fn identity(value: i64) -> i64 { return value; }";
+        let mut program = run_compile(source).unwrap();
+        if let TypedExprKind::Call { arguments, .. } =
+            &mut program.functions[0].return_value.kind
+        {
+            arguments.clear();
+        } else {
+            panic!("expected the entry return expression to be a call");
+        }
+        assert!(
+            verify_typed(&program)
+                .unwrap_err()
+                .contains("incorrect argument count")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_corrupted_parameter_and_local_slots() {
+        let mut parameter_slot = run_compile(
+            "fn identity(value: i64) -> i64 { return value; } fn main() -> i64 { return identity(1); }",
+        )
+        .unwrap();
+        parameter_slot.functions[0].parameters[0].slot = 1;
+        assert!(
+            verify_typed(&parameter_slot)
+                .unwrap_err()
+                .contains("parameter slot invariant")
+        );
+
+        let mut local_slot =
+            run_compile("fn main() -> i64 { let value = 1; return value; }").unwrap();
+        local_slot.functions[0].bindings[0].slot = 2;
+        assert!(
+            verify_typed(&local_slot)
+                .unwrap_err()
+                .contains("local slot invariant")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_duplicate_parameter_and_local_names() {
+        let mut program = run_compile(
+            "fn helper(value: i64) -> i64 { let result = value; return result; } fn main() -> i64 { return helper(1); }",
+        )
+        .unwrap();
+        program.functions[0].bindings[0].name = "value".to_owned();
+        assert!(
+            verify_typed(&program)
+                .unwrap_err()
+                .contains("duplicate parameter/local name")
+        );
+    }
+
+    #[test]
     fn verifier_rejects_forward_local_slot_in_initializer() {
         let mut program = run_compile(
             "fn main() -> i64 { let first = 1; let second = first + 2; return second; }",
