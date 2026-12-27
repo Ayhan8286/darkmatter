@@ -356,3 +356,16 @@ Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not
 - The conformance matrix now marks exact code/phase/primary-span coverage complete for all emitted v0.2 diagnostics. DM3004 remains reserved and is not emitted by v0.2.
 
 **Next:** continue the remaining semantic/runtime and malformed-IR/verifier conformance audit. Issue #15 remains open.
+
+
+## 21. 2026-12-27 — comparison precedence and associativity coverage merged
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/31  
+**CI:** run #249 passed formatting, Clippy, the full Rust test suite, and CLI smoke checks on Rust 1.101.0.
+
+- Parser now records non-associative operator use independently by precedence level.
+- Added mixed-precedence chain rejection, valid comparison/equality orderings, parenthesized grouping, and runtime associativity assertions.
+- Conformance matrix now marks arithmetic left associativity, reverse mixed comparison precedence, and independent typed-IR node-limit testing covered.
+- Conditional condition evaluation is implemented once in the explicit-stack interpreter. A direct behavioural test is not possible because v0.2 expressions have no side effects; repeated evaluation is observationally equivalent for valid pure expressions.
+
+**Next:** inspect remaining independent verifier branches for missing malformed-IR mutations, especially local type table shape and unary/binary operator operand tags. Issue #15 remains open.
