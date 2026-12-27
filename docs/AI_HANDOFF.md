@@ -1,6 +1,6 @@
 # Darkmatter — AI Session Handoff
 
-**Last updated:** 2026-12-26  
+**Last updated:** 2026-12-27  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 compiler/interpreter implemented; resource-safety audit ongoing  
 **Active task:** Complete DM-LANG v0.2 normative conformance and adversarial resource-safety audit  
 **Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/15  
@@ -290,3 +290,25 @@ Do not weaken the frozen spec to fit implementation behaviour. If a requirement 
 The largest remaining gap is diagnostic accumulation: v0.2 lexer caps lexical errors, but `parse()` currently wraps a single parser error and `type_check()` returns the first semantic error. Inspect the v0.1 diagnostic recovery architecture and implement bounded v0.2 parser/semantic recovery that honours the frozen 64 + DM9001 contract without cascade diagnostics. Add exact count, suppression, phase, code, and span tests. Keep this work focused; preserve the existing typed IR/verifier boundary and v0.1 behaviour.
 
 Other remaining gaps: malformed parser-input/source-span cases, malformed typed-IR call arity/duplicate function/entry/slot invariants, and final full matrix review. Issue #15 remains open.
+
+
+## 17. 2026-12-27 — parser and semantic diagnostic accumulation merged
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/26  
+**CI:** run #214 passed formatting, Clippy, tests, and CLI smoke checks on Rust 1.101.0.
+
+What changed:
+- v0.2 parser recovers at top-level function boundaries and accumulates independent syntax errors.
+- The parser's function-count resource limit counts malformed declarations too.
+- v0.2 semantic analysis accumulates independent errors across functions; it reports at most one semantic error per function to avoid cascades.
+- Both phases enforce 64 diagnostics plus one `DM9001` suppression notice.
+- Added malformed signature/parameter/return syntax tests with exact primary spans.
+- PR #25 was closed as superseded after its tests were incorporated into PR #26.
+
+The v0.2 specification and grammar remain frozen. Issue #15 remains open.
+
+**Next work:**
+1. Complete the exact diagnostic code/phase/primary-span matrix for all normative v0.2 diagnostics.
+2. Finish adversarial malformed typed-IR verifier cases (function identity, entry signature/index, call arity, slots, and branch/type invariants).
+3. Reconcile every remaining **Gap** in `spec/V0.2_CONFORMANCE_MATRIX.md` with tests or an explicit owner-approved specification clarification.
+4. Update the matrix and handoff after each verified change. Close issue #15 only when all normative exit criteria are satisfied.
