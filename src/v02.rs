@@ -2450,6 +2450,106 @@ mod semantic_tests {
     }
 
     #[test]
+    fn verifier_rejects_empty_program_and_malformed_local_type_tables() {
+        let mut empty = run_compile("fn main() -> i64 { return 0; }").unwrap();
+        empty.functions.clear();
+        assert!(
+            verify_typed(&empty)
+                .unwrap_err()
+                .contains("entry function index is invalid")
+        );
+
+        let mut malformed_table =
+            run_compile("fn main() -> i64 { let value = 1; return value; }").unwrap();
+        malformed_table.functions[0].local_types.clear();
+        assert!(
+            verify_typed(&malformed_table)
+                .unwrap_err()
+                .contains("local type table size is invalid")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_malformed_unary_and_arithmetic_operand_types() {
+        let mut unary = run_compile("fn main() -> i64 { return -1; }").unwrap();
+        if let TypedExprKind::Negate { value, .. } = &mut unary.functions[0].return_value.kind {
+            value.kind = TypedExprKind::Bool(true);
+            value.ty = Type::Bool;
+        } else {
+            panic!("expected a unary negation expression");
+        }
+        assert!(
+            verify_typed(&unary)
+                .unwrap_err()
+                .contains("unary negation operand is not i64")
+        );
+
+        let mut arithmetic = run_compile("fn main() -> i64 { return 1 + 2; }").unwrap();
+        if let TypedExprKind::Binary { left, .. } = &mut arithmetic.functions[0].return_value.kind {
+            left.kind = TypedExprKind::Bool(true);
+            left.ty = Type::Bool;
+        } else {
+            panic!("expected an arithmetic binary expression");
+        }
+        assert!(
+            verify_typed(&arithmetic)
+                .unwrap_err()
+                .contains("arithmetic operands must both be i64")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_malformed_ordered_and_equality_operand_types() {
+        let mut ordered =
+            run_compile("fn main() -> i64 { return if 1 < 2 { 1 } else { 0 }; }").unwrap();
+        if let TypedExprKind::If { condition, .. } = &mut ordered.functions[0].return_value.kind {
+            if let TypedExprKind::Binary { left, .. } = &mut condition.kind {
+                left.kind = TypedExprKind::Bool(true);
+                left.ty = Type::Bool;
+            } else {
+                panic!("expected an ordered comparison condition");
+            }
+        } else {
+            panic!("expected a conditional expression");
+        }
+        assert!(
+            verify_typed(&ordered)
+                .unwrap_err()
+                .contains("ordered comparison operands must both be i64")
+        );
+
+        let mut equality =
+            run_compile("fn main() -> i64 { return if 1 == 1 { 1 } else { 0 }; }").unwrap();
+        if let TypedExprKind::If { condition, .. } = &mut equality.functions[0].return_value.kind {
+            if let TypedExprKind::Binary { right, .. } = &mut condition.kind {
+                right.kind = TypedExprKind::Bool(true);
+                right.ty = Type::Bool;
+            } else {
+                panic!("expected an equality comparison condition");
+            }
+        } else {
+            panic!("expected a conditional expression");
+        }
+        assert!(
+            verify_typed(&equality)
+                .unwrap_err()
+                .contains("equality operands must have identical types")
+        );
+    }
+
+    #[test]
+    fn verifier_rejects_local_initializer_type_table_tampering() {
+        let mut program = run_compile("fn main() -> i64 { let value = 1; return value; }").unwrap();
+        program.functions[0].bindings[0].ty = Type::Bool;
+        program.functions[0].local_types[0] = Type::Bool;
+        assert!(
+            verify_typed(&program)
+                .unwrap_err()
+                .contains("local initializer type mismatch")
+        );
+    }
+
+    #[test]
     fn verifier_rejects_forward_local_slot_in_initializer() {
         let mut program = run_compile(
             "fn main() -> i64 { let first = 1; let second = first + 2; return second; }",
