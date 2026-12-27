@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#27 are merged; PR #26 adds bounded parser/semantic diagnostic accumulation (CI #214), and PR #27 adds malformed typed-IR verifier tests (CI #221); PR #28 adds semantic/runtime/resource diagnostic spans (CI #231); PR #29 covers DM1002/DM1003/DM1004 and PR #30 covers DM1005 nesting spans. All emitted v0.2 diagnostic code/phase/primary-span families are now covered by tests. Issue #15 remains open for remaining semantic/runtime and malformed-IR conformance.  
+**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen; the v0.2 compiler/interpreter vertical slice is complete. PRs #16–#37 are merged. Issue #15 is closed after the full conformance and v0.1 compatibility audit; main CI run #296 passed after final documentation updates. The active milestone is issue #38: refine the owner-approved bounded structured-data direction into exact language semantics, grammar, IR/verifier rules, and resource contracts. The high-level v0.3 direction was approved by the project owner on 2026-12-28; detailed semantics remain provisional and no implementation has started.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-27
 
@@ -236,7 +236,7 @@ This section supersedes the earlier 10A–10E "next task" notes.
 - Remaining: finish spec-to-test coverage for all diagnostics/spans/accumulation caps, semantic/runtime edge cases, malformed typed IR signatures/calls/branches, verifier parameter/local/node limits, and confirm latest main CI before closing issue #15.
 - ADR 0003 remains accepted: Rust compiler host, Darkmatter-owned typed IR, independent verifier, permanent reference interpreter. No LLVM binding/version selected.
 
-Always inspect live repository, issue #15, PR #21, and latest CI before continuing. The local container lacks Rust/Cargo; do not claim local Rust tests.
+Always inspect the live repository, active design issue #38, relevant open PRs, and latest CI before continuing. The local container lacks Rust/Cargo; do not claim local Rust tests.
 
 
 ## 10G. v0.2 conformance matrix and test expansion (2026-12-26)
@@ -370,3 +370,34 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - The v0.1 conformance corpus remains unchanged. The v0.1 compiler in src/lib.rs only gained the separate v0.2 module export; default CLI language version remains v0.1.
 - No native backend or deferred features were introduced.
 - Next phase requires a separate design issue against the bootstrap roadmap and ADR 0003. Do not begin native code generation or v0.3 expansion without approved scope.
+
+
+## 11. 2026-12-27 — next language design milestone
+
+Issue #38 is the active design task: https://github.com/Ayhan8286/darkmatter/issues/38
+
+The v0.2 interpreter-backed compiler vertical slice is complete. The next design investigation must compare records, enums, arrays/vectors/slices, iteration, structured errors, and their memory/resource dependencies. The high-level direction was approved on 2026-12-28; detailed semantics and implementation remain unapproved.
+
+Keep v0.1 and v0.2 frozen. Preserve ADR 0003 and the permanent reference interpreter. Native code generation, LLVM/MLIR integration, and self-hosting are not automatic next steps.
+
+
+## 12. 2026-12-28 — v0.3 direction approved; review drafts prepared
+
+- Owner approved the high-level bounded structured-data direction on 2026-12-28.
+- PR #40: https://github.com/Ayhan8286/darkmatter/pull/40 contains `spec/V0.3_LANGUAGE_SPEC_DRAFT.md` and `spec/V0.3_GRAMMAR_DRAFT.ebnf.md`.
+- Proposed scope: records, tagged variants, exhaustive match, fixed-size arrays, explicit var locals/restricted assignment, while loops with deterministic fuel, and user-defined result/error variants.
+- Detailed semantics and exact resource limits remain provisional. No v0.3 implementation has started or been approved.
+- v0.1/v0.2 remain frozen; ADR 0003 remains accepted. Do not jump to native code generation, LLVM/MLIR, or self-hosting.
+- PR #39 CI run #303 passed. PR #40 CI run #305 was queued/in progress at the last check.
+
+**Next:** review and resolve the v0.3 semantic freeze gates before freezing the normative spec or creating an implementation issue.
+
+
+## 13. v0.3 resource-model and conformance research
+
+- PR #40 adds resource-model research and a planned conformance matrix.
+- Issue #41: https://github.com/Ayhan8286/darkmatter/issues/41 tracks aggregate layout, storage budgets, and deterministic fuel.
+- Confirmed v0.2 limits remain frozen: 1 MiB source, 65,536 tokens, 128 nesting, 256 functions, 64 parameters/function, 4,096 locals/function, 16,384 expression nodes, 64 diagnostics + DM9001, 256 active frames.
+- v0.2 interpreter uses explicit expression task/value stack; function calls remain bounded recursive frames. v0.2 values are only i64/bool.
+- v0.3 must define bounded aggregate layout/storage/copy, checked arithmetic, preflight allocation, deterministic fuel, and independent verifier recomputation before implementation.
+- No numeric limits have been guessed and no v0.3 implementation is authorized.

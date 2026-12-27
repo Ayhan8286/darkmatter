@@ -1,9 +1,9 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-27  
-**Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 compiler/interpreter implemented; resource-safety audit ongoing  
-**Active task:** Complete DM-LANG v0.2 normative conformance and adversarial resource-safety audit  
-**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/15  
+**Current stage:** DM-LANG-0.1 and 0.2 frozen; v0.2 compiler/interpreter vertical slice complete  
+**Active task:** Design the next DM-LANG capability milestone under issue #38  
+**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/38  
 **Completed tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6 (closed)
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
@@ -443,3 +443,46 @@ Issue #15 is closed: https://github.com/Ayhan8286/darkmatter/issues/15
 - The frozen v0.2 scope is implemented as an interpreter-backed compiler vertical slice. No native backend or deferred language features were introduced.
 
 **Next:** create a separate design issue for the next staged milestone, using the bootstrap roadmap and ADR 0003. Do not start native code generation or v0.3 language expansion without an approved scope/ADR.
+
+
+## 28. 2026-12-27 — next language design milestone opened
+
+**Design issue:** https://github.com/Ayhan8286/darkmatter/issues/38
+
+The v0.2 interpreter-backed compiler vertical slice is complete. Issue #15 is closed. The next milestone is deliberately design-only: evaluate records, enums, arrays/vectors/slices, iteration, structured error values, and the memory/resource semantics required to support them safely.
+
+The high-level v0.3 direction was approved by the project owner on 2026-12-28. Detailed syntax and semantics remain provisional; no normative specification or implementation has been approved. Keep v0.1 and v0.2 frozen. Preserve ADR 0003: Rust compiler host, Darkmatter-owned typed IR, independent verifier, and permanent reference interpreter. Do not jump to native code generation, LLVM, MLIR, or self-hosting.
+
+Latest recorded main CI run #296 passed after the documentation updates. The completed implementation evidence includes 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
+
+**Exact next action:** complete the design investigation in issue #38, then resolve the remaining semantic decisions in a normative specification draft for owner review. Do not implement until that specification and a separate implementation scope are approved.
+
+
+## 29. 2026-12-28 — v0.3 direction approved; review drafts prepared
+
+**Design tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/38  
+**Review PR:** https://github.com/Ayhan8286/darkmatter/pull/40  
+**Handoff PR:** https://github.com/Ayhan8286/darkmatter/pull/39
+
+The owner approved the high-level bounded structured-data direction. PR #40 now contains a non-normative semantic draft and grammar draft. Proposed scope: records, tagged variants, exhaustive match, fixed-size arrays, explicit var locals with restricted assignment, while loops with deterministic fuel, and ordinary user-defined result/error variants.
+
+The detailed contract is not yet approved. Freeze gates include deterministic aggregate layout and copy semantics; exact array/layout/storage/type-depth limits; fuel cost table and default; diagnostic catalogue and source spans; and assignment evaluation/failure order. Dynamic allocation, recursive aggregate types, references, strings/bytes, modules, exceptions, implicit error propagation, native code generation, and self-hosting remain deferred.
+
+Keep v0.1 and v0.2 frozen and preserve ADR 0003. No implementation may begin until the owner approves the exact normative spec and a separate implementation issue is opened.
+
+**Verification:** PR #39 documentation CI run #303 passed. PR #40 CI run #305 was queued/in progress at the last check; verify the live run before claiming success.
+
+**Exact next action:** review and resolve the v0.3 draft's explicit freeze gates, then prepare the frozen normative spec, grammar, diagnostic catalogue, resource table, and conformance matrix for approval.
+
+
+## 30. v0.3 resource-model and conformance research
+
+Source review confirms v0.2's normative limits and current implementation shape. The v0.2 reference interpreter uses an explicit expression task/value stack, while function calls remain bounded to 256 active frames. Its values are primitive i64/bool, so aggregate layout/storage/copy budgets are new v0.3 responsibilities.
+
+PR #40 now contains:
+- docs/V0.3_RESOURCE_MODEL_RESEARCH.md
+- spec/V0.3_CONFORMANCE_MATRIX_DRAFT.md
+
+Issue #41 tracks evidence-backed aggregate layout, storage, and deterministic fuel design. Do not guess numeric limits: select a representation, derive worst-case live storage, implement checked layout/cost calculations in a prototype, then add exact-boundary and one-over-limit tests. Keep v0.1/v0.2 frozen and preserve ADR 0003. No v0.3 implementation is authorized yet.
+
+Recommended architecture: Darkmatter-defined logical layout independent of Rust; reject recursive by-value aggregates; checked layout arithmetic; preflight allocation/copy; deterministic shared fuel; explicit interpreter control flow; independent verifier recomputes layout and resource invariants.

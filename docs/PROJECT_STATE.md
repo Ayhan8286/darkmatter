@@ -3,8 +3,8 @@
 **Last verified:** 2026-12-27  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
-**Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. PR #27 adds adversarial typed-IR verifier tests for entry points, duplicate function identity, call arity, slots, and duplicate names; it is merged with CI run #221 green. PR #28 adds exact semantic/runtime diagnostic spans, structural resource-limit spans, and DM9001 suppression-span tests; it is merged with CI run #231 green. PR #29 covers DM1002/DM1003/DM1004 lexical resource spans and PR #30 covers the DM1005 nesting-limit span; both are merged with green CI. PR #31 expands comparison/equality precedence and runtime associativity coverage; it is merged with CI run #249 green. PR #32 and PR #33 complete the current adversarial verifier invariant suite, with CI runs #256 and #259 green. PR #34 verifies compilation-unit-wide expression-node budgets and parameter-inclusive local limits in both parser and verifier; CI #266 passed. PR #35 covers unreachable-function checking, initializer visibility, per-function local-name independence, and conditional-branch syntax; CI #274 passed. PR #36 adds rejection tests for excluded features such as logical operators, mutation, nested functions, function values, and indirect calls; CI #281 passed. PR #37 proves the independent verifier enforces the expression-node budget across functions; CI #287 passed. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
+**Current stage:** DM-LANG-0.1 and 0.2 frozen; v0.2 interpreter-backed compiler vertical slice complete; next design milestone tracked by issue #38  
+**Implementation status:** DM-LANG-0.1 and 0.2 remain frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. PR #27 adds adversarial typed-IR verifier tests for entry points, duplicate function identity, call arity, slots, and duplicate names; it is merged with CI run #221 green. PR #28 adds exact semantic/runtime diagnostic spans, structural resource-limit spans, and DM9001 suppression-span tests; it is merged with CI run #231 green. PR #29 covers DM1002/DM1003/DM1004 lexical resource spans and PR #30 covers the DM1005 nesting-limit span; both are merged with green CI. PR #31 expands comparison/equality precedence and runtime associativity coverage; it is merged with CI run #249 green. PR #32 and PR #33 complete the current adversarial verifier invariant suite, with CI runs #256 and #259 green. PR #34 verifies compilation-unit-wide expression-node budgets and parameter-inclusive local limits in both parser and verifier; CI #266 passed. PR #35 covers unreachable-function checking, initializer visibility, per-function local-name independence, and conditional-branch syntax; CI #274 passed. PR #36 adds rejection tests for excluded features such as logical operators, mutation, nested functions, function values, and indirect calls; CI #281 passed. PR #37 proves the independent verifier enforces the expression-node budget across functions; CI #287 passed. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -439,3 +439,37 @@ Final audit:
 - Final main-branch CI run #292 passed 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
 
 **Next project phase:** do not automatically start native code generation or expand language syntax. Create a separate design issue to evaluate the next staged milestone against the bootstrap roadmap and ADR 0003. Rust remains the compiler host; DM-LANG remains Darkmatter's own language.
+
+
+## 17. 2026-12-27 — next language design milestone opened
+
+- Created design-only issue #38: https://github.com/Ayhan8286/darkmatter/issues/38
+- The issue investigates the next coherent DM-LANG increment after v0.2: records, enums, arrays/vectors/slices, iteration, structured errors, and the memory/resource model those features require.
+- The high-level v0.3 direction was approved by the project owner on 2026-12-28; detailed semantics remain provisional and no implementation has started.
+- v0.1 and v0.2 remain frozen. ADR 0003 remains accepted. Native code generation, LLVM selection, MLIR, and self-hosting remain separate future decisions.
+- Latest main verification recorded: CI run #296 passed after the documentation updates, following the completed v0.2 implementation (140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks).
+- Next exact action: work through issue #38 as a design review, then ask the owner to approve or revise the proposed next-version scope before writing a normative spec.
+
+
+## 12. 2026-12-28 — v0.3 direction approved; semantic drafts prepared
+
+- The project owner approved the high-level bounded structured-data direction on 2026-12-28.
+- PR #40 contains the non-normative design proposal plus review drafts: `spec/V0.3_LANGUAGE_SPEC_DRAFT.md` and `spec/V0.3_GRAMMAR_DRAFT.ebnf.md`.
+- Recommended scope: records, tagged variants, exhaustive match, fixed-size arrays, explicit var locals with restricted assignment, while loops with deterministic fuel, and ordinary user-defined result/error variants.
+- Exact aggregate layout/copy/storage limits, fuel charge table/default, diagnostic codes/spans, and assignment evaluation order remain freeze gates. No v0.3 implementation has started or been approved.
+- v0.1/v0.2 remain frozen. ADR 0003 remains accepted. No native backend, LLVM/MLIR selection, or self-hosting work is authorized by this milestone.
+- PR #39 handoff-documentation CI run #303 passed. PR #40 CI run #305 was queued/in progress at last check; do not claim it passed until confirmed.
+
+**Current exact next action:** review the v0.3 semantic and grammar drafts in PR #40. Resolve the explicit freeze gates, then freeze the normative spec and open a separate implementation issue only after owner approval.
+
+
+## 13. v0.3 resource-model and conformance research
+
+- Source review confirmed the v0.2 limits in src/v02.rs and spec/V0.2_LANGUAGE_SPEC.md: 1 MiB source, 65,536 tokens, 128 nesting, 256 functions, 64 parameters/function, 4,096 locals/function, 16,384 expression nodes, 64 diagnostics + DM9001, and 256 active frames. These remain frozen for v0.2.
+- The v0.2 typed IR uses primitive i64/bool values; its verifier checks expression typing/slots/depth/nodes, and its interpreter uses an explicit expression task/value stack with a 256-frame call limit.
+- PR #40 now also contains docs/V0.3_RESOURCE_MODEL_RESEARCH.md and spec/V0.3_CONFORMANCE_MATRIX_DRAFT.md.
+- Issue #41 tracks deriving aggregate layout, storage budgets, and deterministic fuel. It is design/research only; no v0.3 implementation is authorized.
+- Resource model recommendation: canonical Darkmatter logical layout independent of Rust layout; reject recursive by-value aggregate cycles; checked size arithmetic; preflight allocation/copy; deterministic abstract-machine fuel; verifier recomputes layouts, storage, mutability provenance, and fuel points.
+- Exact numeric limits remain unselected until a representation and worst-case memory formulas are tested.
+
+**Next exact action:** resolve the representation and resource model in issue #41, then revise the v0.3 spec and conformance matrix for owner review.
