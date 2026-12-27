@@ -1599,3 +1599,7 @@ mod v03_frame_probe;
 // Isolated test-only unified concurrent resource-ledger prototype.
 #[cfg(test)]
 mod v03_budget_probe;
+
+// Isolated test-only scoped execution-machine prototype.
+#[cfg(test)]
+mod v03_machine_probe;
