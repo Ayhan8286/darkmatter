@@ -6,9 +6,9 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 is frozen. DM-LANG-0.2 compiler/interpreter is implemented; issue #15 owns the final normative conformance and resource-safety audit. PRs #16–#20 are merged; PR #21 is merged with green CI. Current audit work covers bounded AST/IR depth and heap-backed interpreter expression evaluation.  
+**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#26 are merged; PR #26 adds bounded parser recovery and semantic diagnostic accumulation, with CI run #214 green. Issue #15 remains open for the remaining exact diagnostic matrix and malformed-IR conformance audit.  
 **Context version:** 1.0  
-**Last reviewed:** 2026-12-26
+**Last reviewed:** 2026-12-27
 
 ---
 
@@ -256,3 +256,17 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Updated `spec/V0.2_CONFORMANCE_MATRIX.md`.
 - Highest-priority remaining audit item: implement bounded parser/semantic diagnostic accumulation consistent with the frozen 64 + DM9001 contract; current v0.2 parser and semantic checker stop at their first error.
 - Other remaining items: malformed parser/source-span cases and remaining malformed-IR invariants. Issue #15 remains open.
+
+
+## 10I. v0.2 parser/semantic diagnostic accumulation merged (2026-12-27)
+
+- PR #26: https://github.com/Ayhan8286/darkmatter/pull/26 — merged.
+- CI run #214 passed formatting, Clippy, the complete Rust test suite, and CLI smoke checks on Rust 1.101.0.
+- Parser recovery synchronizes at top-level function boundaries and accumulates independent syntax errors.
+- Function declaration limits count malformed declarations as well as successfully parsed functions.
+- Semantic analysis accumulates independent errors across functions, with at most one semantic error per function to prevent cascades.
+- Parser and semantic phases both enforce the normative 64-diagnostic cap plus one DM9001 suppression notice.
+- Exact primary spans are tested for malformed function names, parameter syntax/types, return signatures, missing semicolons, and missing return statements.
+- PR #25's tests were incorporated into PR #26; PR #25 is closed as superseded.
+- Issue #15 remains open. Continue with the full diagnostic code/phase/span matrix, adversarial malformed typed-IR verifier invariants, and all remaining gaps in `spec/V0.2_CONFORMANCE_MATRIX.md`.
+- Preserve v0.1/v0.2 frozen semantics and ADR 0003. Do not begin native code generation until issue #15's exit criteria are met.
