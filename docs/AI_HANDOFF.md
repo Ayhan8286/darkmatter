@@ -451,8 +451,8 @@ Issue #15 is closed: https://github.com/Ayhan8286/darkmatter/issues/15
 
 The v0.2 interpreter-backed compiler vertical slice is complete. Issue #15 is closed. The next milestone is deliberately design-only: evaluate records, enums, arrays/vectors/slices, iteration, structured error values, and the memory/resource semantics required to support them safely.
 
-No next-version syntax or semantics have been approved, and no implementation has started. Keep v0.1 and v0.2 frozen. Preserve ADR 0003: Rust compiler host, Darkmatter-owned typed IR, independent verifier, and permanent reference interpreter. Do not jump to native code generation, LLVM, MLIR, or self-hosting.
+The high-level v0.3 direction was approved by the project owner on 2026-12-28. Detailed syntax and semantics remain provisional; no normative specification or implementation has been approved. Keep v0.1 and v0.2 frozen. Preserve ADR 0003: Rust compiler host, Darkmatter-owned typed IR, independent verifier, and permanent reference interpreter. Do not jump to native code generation, LLVM, MLIR, or self-hosting.
 
 Latest recorded main CI run #296 passed after the documentation updates. The completed implementation evidence includes 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
 
-**Exact next action:** complete the design investigation in issue #38, then obtain owner approval before drafting a normative language specification or opening an implementation issue.
+**Exact next action:** complete the design investigation in issue #38, then resolve the remaining semantic decisions in a normative specification draft for owner review. Do not implement until that specification and a separate implementation scope are approved.
