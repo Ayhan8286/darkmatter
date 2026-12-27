@@ -108,7 +108,8 @@ fn layout_slots(types: &[TypeDef], limits: Limits) -> Result<Vec<usize>, LayoutE
         let size = match &types[type_id] {
             TypeDef::I64 | TypeDef::Bool => 1,
             TypeDef::Record(_) => child_sizes.iter().try_fold(0usize, |sum, size| {
-                sum.checked_add(*size).ok_or(LayoutError::ArithmeticOverflow)
+                sum.checked_add(*size)
+                    .ok_or(LayoutError::ArithmeticOverflow)
             })?,
             TypeDef::Variant(cases) => {
                 let max_payload = cases
@@ -172,7 +173,10 @@ fn layout_slots(types: &[TypeDef], limits: Limits) -> Result<Vec<usize>, LayoutE
 
     let mut total_aggregate_slots = 0usize;
     for (type_id, definition) in types.iter().enumerate() {
-        if matches!(definition, TypeDef::Record(_) | TypeDef::Variant(_) | TypeDef::Array { .. }) {
+        if matches!(
+            definition,
+            TypeDef::Record(_) | TypeDef::Variant(_) | TypeDef::Array { .. }
+        ) {
             total_aggregate_slots = total_aggregate_slots
                 .checked_add(sizes[type_id].expect("all types must be laid out"))
                 .ok_or(LayoutError::ArithmeticOverflow)?;
@@ -200,11 +204,14 @@ fn test_limits() -> Limits {
 #[test]
 fn computes_record_array_and_variant_layouts() {
     let types = vec![
-        TypeDef::I64,                                      // 0: 1 slot
-        TypeDef::Bool,                                     // 1: 1 slot
-        TypeDef::Record(vec![0, 1]),                       // 2: 2 slots
-        TypeDef::Array { element: 2, length: 3 },          // 3: 6 slots
-        TypeDef::Variant(vec![None, Some(0), Some(2)]),    // 4: 3 slots
+        TypeDef::I64,                // 0: 1 slot
+        TypeDef::Bool,               // 1: 1 slot
+        TypeDef::Record(vec![0, 1]), // 2: 2 slots
+        TypeDef::Array {
+            element: 2,
+            length: 3,
+        }, // 3: 6 slots
+        TypeDef::Variant(vec![None, Some(0), Some(2)]), // 4: 3 slots
     ];
     assert_eq!(layout_slots(&types, test_limits()), Ok(vec![1, 1, 2, 6, 3]));
 }
