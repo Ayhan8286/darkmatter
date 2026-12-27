@@ -379,3 +379,15 @@ Issue #38 is the active design task: https://github.com/Ayhan8286/darkmatter/iss
 The v0.2 interpreter-backed compiler vertical slice is complete. The next design investigation must compare records, enums, arrays/vectors/slices, iteration, structured errors, and their memory/resource dependencies. The high-level direction was approved on 2026-12-28; detailed semantics and implementation remain unapproved.
 
 Keep v0.1 and v0.2 frozen. Preserve ADR 0003 and the permanent reference interpreter. Native code generation, LLVM/MLIR integration, and self-hosting are not automatic next steps.
+
+
+## 12. 2026-12-28 — v0.3 direction approved; review drafts prepared
+
+- Owner approved the high-level bounded structured-data direction on 2026-12-28.
+- PR #40: https://github.com/Ayhan8286/darkmatter/pull/40 contains `spec/V0.3_LANGUAGE_SPEC_DRAFT.md` and `spec/V0.3_GRAMMAR_DRAFT.ebnf.md`.
+- Proposed scope: records, tagged variants, exhaustive match, fixed-size arrays, explicit var locals/restricted assignment, while loops with deterministic fuel, and user-defined result/error variants.
+- Detailed semantics and exact resource limits remain provisional. No v0.3 implementation has started or been approved.
+- v0.1/v0.2 remain frozen; ADR 0003 remains accepted. Do not jump to native code generation, LLVM/MLIR, or self-hosting.
+- PR #39 CI run #303 passed. PR #40 CI run #305 was queued/in progress at the last check.
+
+**Next:** review and resolve the v0.3 semantic freeze gates before freezing the normative spec or creating an implementation issue.
