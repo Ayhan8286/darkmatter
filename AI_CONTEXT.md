@@ -351,3 +351,12 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Added negative tests for &&/||, nested function declarations, assignment/mutation, function values, and indirect calls.
 - Duplicate function names/overloading remain rejected by the unique function-name semantic rule.
 - Issue #15 remains open for final full-contract and v0.1 compatibility review.
+
+
+## 10R. Verifier cross-function expression-node budget covered (2026-12-27)
+
+- PR #37: https://github.com/Ayhan8286/darkmatter/pull/37 — merged.
+- CI run #287 passed 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- A single balanced 16,383-node function expression verifies successfully; two such individually valid expressions across functions are rejected by the shared verifier budget.
+- The conformance matrix now explicitly records cross-function expression-node coverage in both parser and verifier.
+- Issue #15 remains open for final v0.1 compatibility and closure review.
