@@ -2,92 +2,56 @@
 
 **An AI-native universal software ecosystem.**
 
-Darkmatter is a long-term research and engineering project exploring a coherent software ecosystem in which humans and AI agents can specify, build, verify, run, and evolve software across platforms.
+Darkmatter is a long-term research and engineering project for a coherent environment in which people and AI agents can specify, build, verify, run, and evolve software across platforms. The language and compiler are foundational components of a broader ecosystem—not the whole product.
 
-The project is being developed deliberately. Foundational decisions are documented, specifications precede implementation, and changes to core architecture require evidence and an Architecture Decision Record (ADR).
+The project is developed through small, evidence-backed milestones. Normative specifications, architecture decisions, tests, and handoff documents are maintained so work can continue consistently across contributors and AI models.
 
-## Project status
+## Current status — 2026-12-28
 
-**Stage:** Foundation and architecture definition  
-**Version:** 0.1.0-dev  
-**Implementation status:** No production compiler or runtime exists yet.
+- **Project stage:** working language/compiler foundation; next language increment in design and resource-model research.
+- **DM-LANG v0.1:** implemented, conformance-audited, and frozen.
+- **DM-LANG v0.2:** implemented as an interpreter-backed compiler vertical slice, conformance-audited, and frozen.
+- **Production compiler implementation:** Rust-hosted frontend, semantic analysis, Darkmatter-owned typed IR, independent verifier, reference interpreter, and CLI.
+- **Native code generation:** not implemented. LLVM is only the leading candidate; no binding or version has been selected. MLIR is deferred.
+- **v0.3:** high-level bounded structured-data direction approved; exact semantics and resource limits remain under design. No v0.3 language implementation is authorized or present on `main`.
 
-This repository currently establishes the project's vision, design constraints, architecture questions, and initial roadmap. It must not be mistaken for a working compiler.
+The latest completed v0.2 main-branch verification is CI run [#292](https://github.com/Ayhan8286/darkmatter/actions/runs/52159449498) (140 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0). The latest v0.3 research-branch verification is run [#327](https://github.com/Ayhan8286/darkmatter/actions/runs/52162119321); it validates test-only research probes and does not mean v0.3 is implemented.
 
-## Vision
-
-A developer should be able to express intent, collaborate with capable AI agents, inspect and verify proposed changes, and produce reliable software for multiple execution environments—without surrendering control, security, or understanding.
+## Product vision
 
 The intended ecosystem includes:
 
-- **Blueprint:** structured project intent, requirements, constraints, targets, and permissions.
-- **Language:** a readable, precise, statically typed language with explicit semantics.
-- **Compiler:** parsing, semantic analysis, type checking, intermediate representations, optimization, and backends.
-- **Runtime and SDK:** consistent APIs for platform capabilities and application development.
-- **Intelligence layer:** agent coordination, project context, change planning, and verification.
-- **Studio and CLI:** tools for human-led and agent-assisted development.
-- **Package and build system:** reproducible builds, dependency management, package integrity, and supply-chain security.
+- **Blueprint / project model:** structured intent, requirements, constraints, targets, dependencies, and permissions.
+- **DM-LANG:** a readable, statically typed language with explicit semantics.
+- **Compiler and execution:** typed intermediate representations, independent verification, reference execution, and future backends.
+- **Runtime and SDK:** safe, well-defined platform capabilities.
+- **Intelligence layer:** agent planning, project understanding, bounded changes, and verification.
+- **Studio and CLI:** human-led and agent-assisted development tools.
+- **Package and build system:** reproducible builds, dependency integrity, provenance, and supply-chain security.
+- **Platform integrations:** staged support for web, mobile, desktop, backend, cloud, systems, and AI/ML workloads.
 
-## Engineering principles
+These are long-term goals, not claims that all ecosystem components exist today.
 
-1. **No disposable foundations.** Early implementation should use the intended long-lived architecture, not a throwaway language or compiler that must be rewritten.
-2. **Specifications before assumptions.** Language and platform behavior must be documented precisely before being treated as settled.
-3. **Evidence over fashion.** Technology choices require explicit trade-off analysis and validation.
-4. **Human control.** AI agents propose and perform bounded work; changes remain inspectable, testable, and permissioned.
-5. **Security by design.** Trust boundaries, capabilities, dependency integrity, and safe defaults are foundational concerns.
-6. **Correctness is measurable.** Tests, conformance suites, benchmarks, and security checks grow with the implementation.
-7. **Interoperability matters.** Darkmatter should integrate with existing ecosystems rather than recreate every mature tool prematurely.
-8. **Architecture changes are deliberate.** Significant changes require an ADR describing context, options, consequences, and evidence.
+## DM-LANG versions
 
-## Repository map
+| Version | Status | Key capabilities |
+|---|---|---|
+| 0.1 | Frozen and implemented | Single `main`, immutable `let`, checked `i64` arithmetic |
+| 0.2 | Frozen and implemented | Multiple functions, typed parameters/calls, `i64`/`bool`, comparisons, conditional expressions, bounded recursion |
+| 0.3 | Design/research only | Proposed records, tagged variants, exhaustive match, fixed arrays, restricted mutation, while loops, deterministic fuel |
 
-```text
-.
-├── docs/              # Vision, architecture, and design documents
-├── decisions/         # Architecture Decision Records (ADRs)
-├── spec/              # Normative and draft language specifications
-├── roadmap/            # Milestones and acceptance criteria
-├── examples/           # Small illustrative Darkmatter programs
-└── README.md
+The CLI preserves compatibility: invocations without a version selector use v0.1. Select v0.2 explicitly:
+
+```sh
+cargo run -- check --language-version 0.2 examples/hello.dm
+cargo run -- run --language-version 0.2 examples/hello.dm
 ```
 
-## AI continuity and project handoff
+The v0.3 proposal is not a language contract and must not be treated as implemented syntax.
 
-This repository is designed to be portable across ChatGPT chats and other AI models. Any assistant must begin with [AI_CONTEXT.md](AI_CONTEXT.md) and follow [AGENTS.md](AGENTS.md). The verified state and session handoff live in [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) and [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md). A copy/paste [new-chat starter prompt](docs/SESSION_STARTER_PROMPT.md) is available for models without repository context.
-
-## Current priorities
-
-1. Define product boundaries and non-goals.
-2. Evaluate compiler, IR, runtime, and interoperability foundations.
-3. Write the language's semantic and safety principles.
-4. Define a small, coherent v0.1 language subset.
-5. Implement a vertical slice in the selected long-term implementation stack.
-6. Establish conformance tests and reproducible development workflows.
-
-See [the v0.1 roadmap](roadmap/V0.1.md), [architecture overview](docs/ARCHITECTURE.md), and [decision records](decisions/).
-
-## Contributing and project decisions
-
-This project is currently founder-led. Before implementing a major subsystem, write down its purpose, interfaces, invariants, risks, and validation strategy. Do not silently change a settled interface or technology choice.
-
-No license has been selected yet. Until a license is added, standard copyright restrictions apply; public visibility does not grant permission to reuse the code.
-
-## Compiler foundation
-
-The compiler core is planned in Rust, with a Darkmatter-owned typed IR and a permanent reference interpreter. Native code generation remains a separate backend decision; LLVM is the leading candidate, while MLIR is deferred until justified by concrete requirements. See the technology decision brief, compiler blueprint, and ADR 0003.
-
-
-## v0.1 language specification
-
-The first normative language subset is defined in [DM-LANG-0.1](spec/V0.1_LANGUAGE_SPEC.md), with a [grammar extract](spec/V0.1_GRAMMAR.ebnf.md). It defines a single `main` function, immutable local bindings, i64 arithmetic, checked runtime behavior, diagnostics, and conformance examples. The compiler implementation has not started yet.
-
-## Build and run the current v0.1 implementation
-
-The repository contains an early compiler and reference interpreter for the DM-LANG-0.1 subset. It is not yet a stable release and does not support the deferred language features listed in the specification.
+## Build and run
 
 **Required toolchain:** Rust 1.101.0 (pinned in `rust-toolchain.toml`).
-
-From the repository root:
 
 ```sh
 cargo fmt --all -- --check
@@ -97,14 +61,53 @@ cargo run -- check examples/hello.dm
 cargo run -- run examples/hello.dm
 ```
 
-The final command should print `42`.
+The final command prints `42`. The CLI currently supports:
 
-The `dm` CLI currently supports:
-- `dm check <file.dm>` — lex, parse, semantically validate, lower to typed IR, and verify.
-- `dm run <file.dm>` — perform the same checks, then execute the verified IR with the reference interpreter.
+- `dm check <file.dm>` — compile, type-check, lower to typed IR, and verify.
+- `dm run <file.dm>` — perform the same checks, then execute verified IR with the reference interpreter.
+- `--language-version 0.2` after the command — explicitly select v0.2; the default remains v0.1.
 
+The repository currently has no third-party Rust dependencies in the compiler crate and forbids unsafe Rust in the library.
 
-## Executable language conformance
+## Architecture decisions
 
-The specification examples are mirrored in `tests/fixtures/` and exercised by `tests/conformance.rs`. The latest verified CI run (#38) passed 27 unit tests and 3 integration tests, plus formatting, Clippy, and CLI smoke checks.
+[ADR 0003](decisions/0003-rust-compiler-core-and-semantic-ir.md) is accepted:
 
+- Rust is the compiler and core-tooling implementation language (Stage 0); it is **not** the Darkmatter source language.
+- DM-LANG has its own syntax, semantics, type system, and Darkmatter-owned typed IR.
+- The independent verifier is a mandatory trust boundary.
+- The permanent reference interpreter executes verified IR and remains the semantic reference for future backends.
+- Code generation remains backend-neutral.
+- LLVM is a candidate only; MLIR is deferred until concrete requirements justify it.
+- Self-hosting is a future milestone, not an existing capability.
+
+## Current design work
+
+- [PR #40 — DM-LANG v0.3 design and resource research](https://github.com/Ayhan8286/darkmatter/pull/40) is open and contains non-normative review drafts plus isolated test-only probes.
+- [Issue #41 — aggregate layout, storage budgets, and deterministic fuel](https://github.com/Ayhan8286/darkmatter/issues/41) tracks the evidence required before a normative v0.3 specification can be frozen.
+- [PR #39 — canonical handoff refresh](https://github.com/Ayhan8286/darkmatter/pull/39) is merged.
+
+The v0.3 probes are not connected to the production compiler, typed IR, verifier, CLI, or interpreter. Their test constants are not approved language limits. No implementation work may begin until the complete normative contract is reviewed and approved and a separate implementation issue is opened.
+
+## Repository guide
+
+- `AI_CONTEXT.md` — canonical portable context for AI contributors.
+- `AGENTS.md` — mandatory contributor/agent operating rules.
+- `docs/PROJECT_STATE.md` — current verified project snapshot.
+- `docs/AI_HANDOFF.md` — exact continuation instructions and next task.
+- `docs/PROJECT_HISTORY.md` — preserved chronological project-state log.
+- `docs/ARCHITECTURE.md` and `decisions/` — architecture and accepted decisions.
+- `spec/` — normative frozen language specs and clearly marked drafts.
+- `roadmap/` — staged project milestones.
+
+## Engineering principles
+
+1. **Specifications before assumptions.** Freeze observable behavior before implementation.
+2. **Evidence over fashion.** Use tests, experiments, measurements, and explicit trade-offs.
+3. **Human control.** AI-generated changes remain inspectable, permissioned, and testable.
+4. **Security by design.** Treat source, dependencies, plugins, build scripts, and agent output as untrusted.
+5. **Correctness is measurable.** Maintain conformance, adversarial, and resource-boundary tests.
+6. **Compatibility is deliberate.** Frozen versions do not silently change.
+7. **Architecture changes require an ADR.** Do not casually switch core technologies.
+
+No license has been selected. Until one is added, standard copyright restrictions apply.
