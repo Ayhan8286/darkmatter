@@ -2035,14 +2035,12 @@ mod semantic_tests {
         );
         assert_eq!(run(source), Ok(2));
 
-        let parameter_initializer =
-            "fn helper(seed: i64) -> i64 { let copy = seed; return copy; } fn main() -> i64 { return helper(42); }";
+        let parameter_initializer = "fn helper(seed: i64) -> i64 { let copy = seed; return copy; } fn main() -> i64 { return helper(42); }";
         assert_eq!(run(parameter_initializer), Ok(42));
 
-        let unreachable_error = compile(
-            "fn main() -> i64 { return 0; } fn unused() -> i64 { return missing; }",
-        )
-        .expect_err("unreachable functions must still be type-checked");
+        let unreachable_error =
+            compile("fn main() -> i64 { return 0; } fn unused() -> i64 { return missing; }")
+                .expect_err("unreachable functions must still be type-checked");
         assert_eq!(unreachable_error[0].code, "DM3003");
         let unreachable_span = unreachable_error[0].span.unwrap();
         assert_eq!(
@@ -2051,8 +2049,7 @@ mod semantic_tests {
             "missing"
         );
 
-        let self_reference =
-            "fn main() -> i64 { let value = value; return 0; }";
+        let self_reference = "fn main() -> i64 { let value = value; return 0; }";
         let self_reference_error =
             compile(self_reference).expect_err("a local is not visible in its own initializer");
         assert_eq!(self_reference_error[0].code, "DM3003");
