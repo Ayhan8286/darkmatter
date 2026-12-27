@@ -393,3 +393,17 @@ Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not
 - All three tests pass; no language/resource limit was changed.
 
 **Next:** final end-to-end review of every v0.2 normative rule and the frozen v0.1 compatibility contract. Issue #15 remains open.
+
+
+## 24. 2026-12-27 — function scope and conditional branch syntax tests merged
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/35  
+**CI:** run #274 passed 138 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+
+- Proved unreachable functions are still type-checked.
+- Proved local names are scoped independently per function.
+- Proved parameters are visible in local initializers and a local is not visible in its own initializer.
+- Added negative syntax coverage for conditional branches containing local declarations, return, or multiple expressions.
+- Updated the conformance matrix.
+
+**Next:** final compatibility/non-goal audit, including explicit rejection coverage for features intentionally excluded from v0.2. Issue #15 remains open.
