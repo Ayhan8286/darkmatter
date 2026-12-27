@@ -4,7 +4,7 @@
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. PR #27 adds adversarial typed-IR verifier tests for entry points, duplicate function identity, call arity, slots, and duplicate names; it is merged with CI run #221 green. PR #28 adds exact semantic/runtime diagnostic spans, structural resource-limit spans, and DM9001 suppression-span tests; it is merged with CI run #231 green. PR #29 covers DM1002/DM1003/DM1004 lexical resource spans and PR #30 covers the DM1005 nesting-limit span; both are merged with green CI. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. PR #27 adds adversarial typed-IR verifier tests for entry points, duplicate function identity, call arity, slots, and duplicate names; it is merged with CI run #221 green. PR #28 adds exact semantic/runtime diagnostic spans, structural resource-limit spans, and DM9001 suppression-span tests; it is merged with CI run #231 green. PR #29 covers DM1002/DM1003/DM1004 lexical resource spans and PR #30 covers the DM1005 nesting-limit span; both are merged with green CI. PR #31 expands comparison/equality precedence and runtime associativity coverage; it is merged with CI run #249 green. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -346,3 +346,17 @@ PR #30: https://github.com/Ayhan8286/darkmatter/pull/30
 - The conformance matrix now marks code/phase/primary-span coverage complete for all diagnostics emitted by v0.2: DM1001–DM1005, DM2001–DM2002, DM3001–DM3003 and DM3005–DM3009, DM4001–DM4004, DM5001, and DM9001. DM3004 is reserved and not emitted by v0.2.
 
 **Issue #15 remains open.** Continue auditing the remaining semantic/runtime edge cases and malformed-IR/verifier paths. Do not close the milestone solely because diagnostic-span coverage is complete.
+
+
+## 22. 2026-12-27 — comparison precedence and associativity audit
+
+PR #31 is merged: https://github.com/Ayhan8286/darkmatter/pull/31
+
+- Made parser non-associativity tracking explicit per precedence level.
+- Added mixed-level equality/comparison chain rejection tests, while preserving valid mixed-precedence forms and parenthesized grouping.
+- Added runtime assertions for reverse mixed-precedence evaluation and arithmetic left associativity.
+- CI run #249 passed formatting, Clippy, the full Rust test suite, and CLI smoke checks on Rust 1.101.0.
+- Updated the conformance matrix. The typed-IR verifier's total expression-node limit is marked covered by its direct-IR test.
+- The conditional-condition-once requirement is documented as unobservable to callers under v0.2's pure, side-effect-free expression model; the interpreter evaluates the condition once and schedules one selected branch.
+
+Issue #15 remains open. The remaining substantive gap is completing adversarial verifier coverage for any invariants not yet independently mutated (especially malformed local type tables and operator operand tags), then final line-by-line matrix review.
