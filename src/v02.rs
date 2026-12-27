@@ -852,10 +852,7 @@ mod tests {
             1
         );
         let suppression_span = errors[MAX_DIAGNOSTICS].span.unwrap();
-        assert_eq!(
-            &source[suppression_span.start..suppression_span.end],
-            ";"
-        );
+        assert_eq!(&source[suppression_span.start..suppression_span.end], ";");
     }
 
     #[test]
@@ -989,9 +986,7 @@ mod tests {
     #[test]
     fn structural_resource_limit_diagnostics_point_to_the_excess_token() {
         let declarations = "fn f() -> i64 { return 0; }".repeat(MAX_FUNCTIONS);
-        let function_source = format!(
-            "{declarations}fn main() -> i64 {{ return 0; }}"
-        );
+        let function_source = format!("{declarations}fn main() -> i64 {{ return 0; }}");
         let function_error = parse(&function_source).unwrap_err();
         assert_eq!(function_error[0].code, "DM1005");
         let function_span = function_error[0].span.unwrap();
