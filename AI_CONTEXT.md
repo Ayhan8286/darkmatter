@@ -13,9 +13,11 @@
 
 ## 1. Mission and product boundary
 
-Darkmatter is an ecosystem, not merely a programming language, compiler, coding agent, or IDE. Its long-term goal is to let humans and AI agents specify, build, verify, run, and evolve reliable software across platforms while preserving human control, security, and understandable engineering.
+**Owner-approved mission (2026-12-28):** Build an open, verifiable, AI-native foundation that unifies software creation and scientific computing, accelerates the development of artificial intelligence, and expands humanity's ability to solve difficult problems.
 
-The intended ecosystem includes a structured project Blueprint, DM-LANG, compiler and execution infrastructure, runtime/SDK, AI-agent collaboration, Studio/CLI, package/build system, and staged platform integrations. These are long-term product goals; most are not implemented.
+Darkmatter aims to make application, web, backend, mobile, desktop, systems, cloud, machine learning, AI model development, and scientific computing work together through shared foundations and interoperable interfaces. A central long-term hypothesis is a compounding loop: Darkmatter improves how people develop AI; increasingly capable AI helps people research and improve Darkmatter; the improved ecosystem then makes further software and scientific work more effective. This is an ambition to validate, not a guarantee of exponential progress or autonomous self-improvement.
+
+The ecosystem includes a structured project Blueprint, DM-LANG, compiler and execution infrastructure, runtime/SDK, AI-agent collaboration, Studio/CLI, package/build system, and staged platform integrations. These are long-term product goals; most are not implemented. See `docs/MISSION.md` for the full principles and success measures.
 
 ## 2. Non-negotiable engineering rules
 
