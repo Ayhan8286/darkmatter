@@ -345,3 +345,14 @@ Coverage added:
 - Expression-node-limit test now uses a balanced expression tree to test the node budget independently of the nesting limit.
 
 Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not emitted by v0.2. Issue #15 remains open.
+
+
+## 20. 2026-12-27 — emitted v0.2 diagnostic spans completed
+
+**Merged PRs:** [#29](https://github.com/Ayhan8286/darkmatter/pull/29), [#30](https://github.com/Ayhan8286/darkmatter/pull/30)
+
+- PR #29 adds exact spans for DM1002, DM1003, and DM1004; CI #238 passed 127 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- PR #30 adds exact DM1005 expression-nesting overflow span coverage; CI #240 passed.
+- The conformance matrix now marks exact code/phase/primary-span coverage complete for all emitted v0.2 diagnostics. DM3004 remains reserved and is not emitted by v0.2.
+
+**Next:** continue the remaining semantic/runtime and malformed-IR/verifier conformance audit. Issue #15 remains open.
