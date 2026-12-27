@@ -10,9 +10,11 @@
 
 ## 1. Current truth at a glance
 
+The long-term mission and compounding development-loop hypothesis are documented in [MISSION.md](MISSION.md). This is strategic direction, not a claim that AI/ML infrastructure or the full ecosystem is implemented.
+
 | Area | Current status |
 |---|---|
-| Darkmatter product | Long-term AI-native universal software ecosystem |
+| Darkmatter product | Owner-approved mission: open, verifiable, AI-native foundation unifying software creation and scientific computing to accelerate AI development and help solve difficult problems |
 | DM-LANG v0.1 | Implemented, conformance-audited, frozen |
 | DM-LANG v0.2 | Implemented, conformance-audited, frozen |
 | Rust compiler/core tools | Implemented foundation; Rust is Stage 0, not the DM-LANG source language |
