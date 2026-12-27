@@ -350,7 +350,7 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - CI run #281 passed 139 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
 - Added negative tests for &&/||, nested function declarations, assignment/mutation, function values, and indirect calls.
 - Duplicate function names/overloading remain rejected by the unique function-name semantic rule.
-- Issue #15 remains open for final full-contract and v0.1 compatibility review.
+- Issue #15 is now closed after the full v0.2 conformance and v0.1 compatibility review; final CI run #292 is green.
 
 
 ## 10R. Verifier cross-function expression-node budget covered (2026-12-27)
@@ -360,3 +360,13 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - A single balanced 16,383-node function expression verifies successfully; two such individually valid expressions across functions are rejected by the shared verifier budget.
 - The conformance matrix now explicitly records cross-function expression-node coverage in both parser and verifier.
 - Issue #15 remains open for final v0.1 compatibility and closure review.
+
+
+## 10S. DM-LANG v0.2 interpreter-backed vertical slice complete (2026-12-27)
+
+- Issue #15: https://github.com/Ayhan8286/darkmatter/issues/15 — closed as completed.
+- Full normative v0.2 conformance matrix reviewed; no Gap or Partially covered rows remain.
+- Final CI run #292 passed 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
+- The v0.1 conformance corpus remains unchanged. The v0.1 compiler in src/lib.rs only gained the separate v0.2 module export; default CLI language version remains v0.1.
+- No native backend or deferred features were introduced.
+- Next phase requires a separate design issue against the bootstrap roadmap and ADR 0003. Do not begin native code generation or v0.3 expansion without approved scope.
