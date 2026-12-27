@@ -1587,3 +1587,7 @@ mod tests {
 // Isolated test-only research prototype; not part of the language pipeline.
 #[cfg(test)]
 mod v03_layout_probe;
+
+// Isolated test-only bounded storage and copy prototype.
+#[cfg(test)]
+mod v03_arena_probe;
