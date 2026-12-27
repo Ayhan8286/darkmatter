@@ -2229,10 +2229,8 @@ mod semantic_tests {
                 .contains("entry function does not have the required")
         );
 
-        let mut duplicate_names = run_compile(
-            "fn main() -> i64 { return 0; } fn helper() -> i64 { return 1; }",
-        )
-        .unwrap();
+        let mut duplicate_names =
+            run_compile("fn main() -> i64 { return 0; } fn helper() -> i64 { return 1; }").unwrap();
         duplicate_names.functions[1].name = "main".to_owned();
         assert!(
             verify_typed(&duplicate_names)
@@ -2245,9 +2243,7 @@ mod semantic_tests {
     fn verifier_rejects_malformed_call_arity() {
         let source = "fn main() -> i64 { return identity(1); } fn identity(value: i64) -> i64 { return value; }";
         let mut program = run_compile(source).unwrap();
-        if let TypedExprKind::Call { arguments, .. } =
-            &mut program.functions[0].return_value.kind
-        {
+        if let TypedExprKind::Call { arguments, .. } = &mut program.functions[0].return_value.kind {
             arguments.clear();
         } else {
             panic!("expected the entry return expression to be a call");
