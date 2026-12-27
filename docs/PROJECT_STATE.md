@@ -4,7 +4,7 @@
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. PR #27 adds adversarial typed-IR verifier tests for entry points, duplicate function identity, call arity, slots, and duplicate names; it is merged with CI run #221 green. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. PR #27 adds adversarial typed-IR verifier tests for entry points, duplicate function identity, call arity, slots, and duplicate names; it is merged with CI run #221 green. PR #28 adds exact semantic/runtime diagnostic spans, structural resource-limit spans, and DM9001 suppression-span tests; it is merged with CI run #231 green. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -319,3 +319,18 @@ Added independent verifier regression tests for:
 CI run #221 passed formatting, Clippy, the full Rust test suite, and CLI smoke checks on Rust 1.101.0.
 
 The conformance matrix now marks these specific verifier invariants covered. Issue #15 remains open. Continue the remaining exact diagnostic code/phase/primary-span audit and add malformed-IR cases for any verifier branches not yet independently exercised. Do not close issue #15 or begin native code generation until every remaining matrix gap is resolved.
+
+
+## 20. 2026-12-27 — diagnostic code and primary-span coverage expanded
+
+PR #28 is merged: https://github.com/Ayhan8286/darkmatter/pull/28
+
+- Added table-driven exact primary-span assertions for semantic diagnostics DM3001, DM3002, DM3003, DM3005, DM3006, DM3007, DM3008, and DM3009.
+- Added runtime operator-span tests for DM4001, DM4002, and DM4003.
+- Added a DM5001 test proving refusal of tampered typed IR points to the entry expression.
+- Added exact span assertions for function-count, parameter-count, local-count, and expression-node DM1005 limits.
+- Reworked expression-node limit coverage to use a balanced tree exceeding the 16,384-node budget without first hitting the depth limit.
+- Added primary-span assertions for DM9001 suppression notices in lexical, parser, and semantic phases.
+- CI run #231 passed 126 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
+
+The diagnostic matrix now records exact spans for most v0.2 diagnostic families. Remaining precise-span gaps: DM1002 (integer literal range), DM1003 (source byte limit), and DM1004 (token limit). DM3004 is reserved and not emitted by v0.2. Issue #15 remains open.
