@@ -946,6 +946,30 @@ mod tests {
     }
 
     #[test]
+    fn rejects_excluded_logic_mutation_nested_functions_and_indirect_calls() {
+        let logical_operators = [
+            "fn main() -> i64 { return if true && false { 1 } else { 0 }; }",
+            "fn main() -> i64 { return if true || false { 1 } else { 0 }; }",
+        ];
+        for source in logical_operators {
+            assert_eq!(parse(source).unwrap_err()[0].code, "DM1001");
+        }
+
+        let unsupported_statements = [
+            "fn main() -> i64 { fn nested() -> i64 { return 1; } return 0; }",
+            "fn main() -> i64 { let value = 1; value = 2; return value; }",
+            "fn helper() -> i64 { return 1; } fn main() -> i64 { return (helper)(); }",
+        ];
+        for source in unsupported_statements {
+            assert_eq!(parse(source).unwrap_err()[0].code, "DM2001");
+        }
+
+        let function_value =
+            "fn helper() -> i64 { return 1; } fn main() -> i64 { return helper; }";
+        assert_eq!(compile(function_value).unwrap_err()[0].code, "DM3003");
+    }
+
+    #[test]
     fn rejects_lone_bang_and_accepts_not_equal() {
         assert_eq!(
             parse("fn main() -> i64 { return if !true { 1 } else { 0 }; }").unwrap_err()[0].code,
