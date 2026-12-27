@@ -391,3 +391,13 @@ Keep v0.1 and v0.2 frozen. Preserve ADR 0003 and the permanent reference interpr
 - PR #39 CI run #303 passed. PR #40 CI run #305 was queued/in progress at the last check.
 
 **Next:** review and resolve the v0.3 semantic freeze gates before freezing the normative spec or creating an implementation issue.
+
+
+## 13. v0.3 resource-model and conformance research
+
+- PR #40 adds resource-model research and a planned conformance matrix.
+- Issue #41: https://github.com/Ayhan8286/darkmatter/issues/41 tracks aggregate layout, storage budgets, and deterministic fuel.
+- Confirmed v0.2 limits remain frozen: 1 MiB source, 65,536 tokens, 128 nesting, 256 functions, 64 parameters/function, 4,096 locals/function, 16,384 expression nodes, 64 diagnostics + DM9001, 256 active frames.
+- v0.2 interpreter uses explicit expression task/value stack; function calls remain bounded recursive frames. v0.2 values are only i64/bool.
+- v0.3 must define bounded aggregate layout/storage/copy, checked arithmetic, preflight allocation, deterministic fuel, and independent verifier recomputation before implementation.
+- No numeric limits have been guessed and no v0.3 implementation is authorized.
