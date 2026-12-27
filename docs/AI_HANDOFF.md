@@ -1,9 +1,9 @@
 # Darkmatter — AI Session Handoff
 
 **Last updated:** 2026-12-27  
-**Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 compiler/interpreter implemented; resource-safety audit ongoing  
-**Active task:** Complete DM-LANG v0.2 normative conformance and adversarial resource-safety audit  
-**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/15  
+**Current stage:** DM-LANG-0.1 and 0.2 frozen; v0.2 compiler/interpreter vertical slice complete  
+**Active task:** Design the next DM-LANG capability milestone under issue #38  
+**Tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/38  
 **Completed tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/6 (closed)
 
 This is the durable handoff between ChatGPT chats, other AI models, agents, and human work sessions. Always inspect the live repository before continuing.
@@ -443,3 +443,16 @@ Issue #15 is closed: https://github.com/Ayhan8286/darkmatter/issues/15
 - The frozen v0.2 scope is implemented as an interpreter-backed compiler vertical slice. No native backend or deferred language features were introduced.
 
 **Next:** create a separate design issue for the next staged milestone, using the bootstrap roadmap and ADR 0003. Do not start native code generation or v0.3 language expansion without an approved scope/ADR.
+
+
+## 28. 2026-12-27 — next language design milestone opened
+
+**Design issue:** https://github.com/Ayhan8286/darkmatter/issues/38
+
+The v0.2 interpreter-backed compiler vertical slice is complete. Issue #15 is closed. The next milestone is deliberately design-only: evaluate records, enums, arrays/vectors/slices, iteration, structured error values, and the memory/resource semantics required to support them safely.
+
+No next-version syntax or semantics have been approved, and no implementation has started. Keep v0.1 and v0.2 frozen. Preserve ADR 0003: Rust compiler host, Darkmatter-owned typed IR, independent verifier, and permanent reference interpreter. Do not jump to native code generation, LLVM, MLIR, or self-hosting.
+
+Latest recorded main CI run #296 passed after the documentation updates. The completed implementation evidence includes 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
+
+**Exact next action:** complete the design investigation in issue #38, then obtain owner approval before drafting a normative language specification or opening an implementation issue.
