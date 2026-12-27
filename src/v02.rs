@@ -637,7 +637,7 @@ impl Parser {
 
     fn parse_expression_inner(&mut self, min_binding_power: u8) -> Result<Expr, Diagnostic> {
         let mut left = self.parse_prefix()?;
-        let mut seen_non_associative = None;
+        let mut seen_non_associative = [false; 2];
         // Left-associative operators build a left-deep tree without recursive
         // parser calls, so bound this depth separately from parser recursion.
         let mut operator_count = 0usize;
@@ -660,10 +660,14 @@ impl Parser {
             if left_bp < min_binding_power {
                 break;
             }
-            if non_associative && seen_non_associative == Some(left_bp) {
-                return Err(self.error(
-                    "comparison and equality operators cannot be chained without parentheses",
-                ));
+            if non_associative {
+                let level = if left_bp == 1 { 0 } else { 1 };
+                if seen_non_associative[level] {
+                    return Err(self.error(
+                        "comparison and equality operators cannot be chained without parentheses",
+                    ));
+                }
+                seen_non_associative[level] = true;
             }
             operator_count += 1;
             if operator_count >= MAX_NESTING {
@@ -687,9 +691,6 @@ impl Parser {
                 },
                 span,
             };
-            if non_associative {
-                seen_non_associative = Some(left_bp);
-            }
         }
         Ok(left)
     }
@@ -896,7 +897,12 @@ mod tests {
 
     #[test]
     fn rejects_chained_comparisons_and_equalities() {
-        for expression in ["1 < 2 < 3", "1 == 2 == 3"] {
+        for expression in [
+            "1 < 2 < 3",
+            "1 == 2 == 3",
+            "1 < 2 == 3 == false",
+            "true == 2 < 3 == false",
+        ] {
             let source =
                 format!("fn main() -> i64 {{ return if {expression} {{ 1 }} else {{ 0 }}; }}");
             assert_eq!(parse(&source).unwrap_err()[0].code, "DM2001");
@@ -906,6 +912,10 @@ mod tests {
     #[test]
     fn allows_mixed_precedence_comparison_and_equality() {
         assert!(parse("fn main() -> i64 { return if 1 < 2 == true { 1 } else { 0 }; }").is_ok());
+        assert!(parse("fn main() -> i64 { return if true == 2 < 3 { 1 } else { 0 }; }").is_ok());
+        assert!(
+            parse("fn main() -> i64 { return if (1 < 2) == (2 < 3) { 1 } else { 0 }; }").is_ok()
+        );
     }
 
     #[test]
@@ -2888,6 +2898,19 @@ mod interpreter_tests {
         let error = interpret(&program).unwrap_err();
         assert_eq!(error.code, "DM4001");
         assert_eq!(&source[error.span.start..error.span.end], "+");
+    }
+
+    #[test]
+    fn preserves_left_associativity_and_mixed_comparison_precedence() {
+        assert_eq!(run("fn main() -> i64 { return 20 - 5 - 3; }"), Ok(12));
+        assert_eq!(
+            run("fn main() -> i64 { return if true == 2 < 3 { 42 } else { 0 }; }"),
+            Ok(42)
+        );
+        assert_eq!(
+            run("fn main() -> i64 { return if (1 < 2) == (2 < 3) { 42 } else { 0 }; }"),
+            Ok(42)
+        );
     }
 
     #[test]
