@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen; the v0.2 compiler/interpreter vertical slice is complete. PRs #16–#37 are merged. Issue #15 is closed after the full conformance and v0.1 compatibility audit; main CI run #296 passed after final documentation updates. The next design-only milestone is issue #38, evaluating compiler-oriented data structures, iteration, structured errors, and the required memory/resource model. No v0.3 scope is approved or implemented.  
+**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen; the v0.2 compiler/interpreter vertical slice is complete. PRs #16–#37 are merged. Issue #15 is closed after the full conformance and v0.1 compatibility audit; main CI run #296 passed after final documentation updates. The active milestone is issue #38: refine the owner-approved bounded structured-data direction into exact language semantics, grammar, IR/verifier rules, and resource contracts. The high-level v0.3 direction was approved by the project owner on 2026-12-28; detailed semantics remain provisional and no implementation has started.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-27
 
@@ -376,6 +376,6 @@ Always inspect the live repository, active design issue #38, relevant open PRs, 
 
 Issue #38 is the active design task: https://github.com/Ayhan8286/darkmatter/issues/38
 
-The v0.2 interpreter-backed compiler vertical slice is complete. The next design investigation must compare records, enums, arrays/vectors/slices, iteration, structured errors, and their memory/resource dependencies. This is a proposal stage only; no v0.3 semantics or implementation are approved.
+The v0.2 interpreter-backed compiler vertical slice is complete. The next design investigation must compare records, enums, arrays/vectors/slices, iteration, structured errors, and their memory/resource dependencies. The high-level direction was approved on 2026-12-28; detailed semantics and implementation remain unapproved.
 
 Keep v0.1 and v0.2 frozen. Preserve ADR 0003 and the permanent reference interpreter. Native code generation, LLVM/MLIR integration, and self-hosting are not automatic next steps.
