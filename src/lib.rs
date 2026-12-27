@@ -1583,3 +1583,7 @@ mod tests {
         );
     }
 }
+
+// Isolated test-only research prototype; not part of the language pipeline.
+#[cfg(test)]
+mod v03_layout_probe;
