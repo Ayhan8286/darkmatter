@@ -857,6 +857,20 @@ mod tests {
     }
 
     #[test]
+    fn conditional_branches_reject_statements_and_multiple_expressions() {
+        let cases = [
+            "fn main() -> i64 { return if true { let value = 1; value } else { 0 }; }",
+            "fn main() -> i64 { return if true { return 1; } else { 0 }; }",
+            "fn main() -> i64 { return if true { 1 2 } else { 0 }; }",
+        ];
+
+        for source in cases {
+            let errors = parse(source).expect_err("conditional branches contain invalid syntax");
+            assert_eq!(errors[0].code, "DM2001", "wrong code for {source}");
+        }
+    }
+
+    #[test]
     fn parses_multiple_functions_and_typed_parameters() {
         let program = parse(
             "fn main() -> i64 { return sum(20, 22); } fn sum(a: i64, b: i64) -> i64 { return a + b; }",
@@ -2010,6 +2024,42 @@ mod semantic_tests {
         assert_eq!(
             &source[suppression_span.start..suppression_span.end],
             "missing_64"
+        );
+    }
+
+    #[test]
+    fn checks_all_functions_and_function_local_scopes() {
+        let source = concat!(
+            "fn main() -> i64 { let value = 2; return value; } ",
+            "fn helper() -> i64 { let value = 1; return value; }"
+        );
+        assert_eq!(run(source), Ok(2));
+
+        let parameter_initializer =
+            "fn helper(seed: i64) -> i64 { let copy = seed; return copy; } fn main() -> i64 { return helper(42); }";
+        assert_eq!(run(parameter_initializer), Ok(42));
+
+        let unreachable_error = compile(
+            "fn main() -> i64 { return 0; } fn unused() -> i64 { return missing; }",
+        )
+        .expect_err("unreachable functions must still be type-checked");
+        assert_eq!(unreachable_error[0].code, "DM3003");
+        let unreachable_span = unreachable_error[0].span.unwrap();
+        assert_eq!(
+            &"fn main() -> i64 { return 0; } fn unused() -> i64 { return missing; }"
+                [unreachable_span.start..unreachable_span.end],
+            "missing"
+        );
+
+        let self_reference =
+            "fn main() -> i64 { let value = value; return 0; }";
+        let self_reference_error =
+            compile(self_reference).expect_err("a local is not visible in its own initializer");
+        assert_eq!(self_reference_error[0].code, "DM3003");
+        let self_reference_span = self_reference_error[0].span.unwrap();
+        assert_eq!(
+            &self_reference[self_reference_span.start..self_reference_span.end],
+            "value"
         );
     }
 
