@@ -840,9 +840,7 @@ mod tests {
     fn parser_caps_recovered_diagnostics_and_emits_one_suppression_notice() {
         let mut source = String::new();
         for index in 0..(MAX_DIAGNOSTICS + 10) {
-            source.push_str(&format!(
-                "fn broken_{index}() -> i64 {{ return ; }} "
-            ));
+            source.push_str(&format!("fn broken_{index}() -> i64 {{ return ; }} "));
         }
         source.push_str("fn main() -> i64 { return 0; }");
 
@@ -1422,12 +1420,8 @@ fn type_check(program: &Program) -> Result<TypedProgram, Vec<Diagnostic>> {
 
             let mut bindings = Vec::with_capacity(function.body.bindings.len());
             for binding in &function.body.bindings {
-                let value = resolve_typed_expression(
-                    &binding.value,
-                    &names,
-                    &function_names,
-                    &signatures,
-                )?;
+                let value =
+                    resolve_typed_expression(&binding.value, &names, &function_names, &signatures)?;
                 if names.contains_key(&binding.name) {
                     let code = if parameter_names.contains(&binding.name) {
                         "DM3006"
