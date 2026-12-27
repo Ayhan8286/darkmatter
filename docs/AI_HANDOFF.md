@@ -429,3 +429,17 @@ The conformance matrix now includes the explicitly excluded feature set. Issue #
 - Updated the conformance matrix to distinguish parser and verifier cross-function budget evidence.
 
 **Next:** final v0.1 compatibility and issue #15 closure review.
+
+
+## 27. 2026-12-27 — DM-LANG v0.2 vertical slice complete
+
+Issue #15 is closed: https://github.com/Ayhan8286/darkmatter/issues/15
+
+- Full normative v0.2 matrix reviewed; no Gap or Partially covered rows remain.
+- Every emitted diagnostic code/phase/primary span and every resource limit has test coverage or an explicit pure-semantics rationale where direct observation is impossible.
+- Parser and independent verifier both enforce and test compilation-unit-wide expression-node budgets across functions.
+- v0.1 conformance corpus remains unchanged; the v0.1 compiler implementation is unchanged apart from the separate v0.2 module export. CLI default remains v0.1.
+- Final main-branch CI run #292 passed 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
+- The frozen v0.2 scope is implemented as an interpreter-backed compiler vertical slice. No native backend or deferred language features were introduced.
+
+**Next:** create a separate design issue for the next staged milestone, using the bootstrap roadmap and ADR 0003. Do not start native code generation or v0.3 language expansion without an approved scope/ADR.
