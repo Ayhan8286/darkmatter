@@ -342,3 +342,12 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Tests prove all functions are checked even when unreachable, locals with the same name are independent across functions, parameters are visible in local initializers, and a local is not visible in its own initializer.
 - Conditional branches reject declarations, return, and multiple expressions.
 - Issue #15 remains open for final compatibility/non-goal review.
+
+
+## 10Q. Excluded v0.2 features explicitly rejected (2026-12-27)
+
+- PR #36: https://github.com/Ayhan8286/darkmatter/pull/36 — merged.
+- CI run #281 passed 139 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- Added negative tests for &&/||, nested function declarations, assignment/mutation, function values, and indirect calls.
+- Duplicate function names/overloading remain rejected by the unique function-name semantic rule.
+- Issue #15 remains open for final full-contract and v0.1 compatibility review.
