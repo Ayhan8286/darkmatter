@@ -1,10 +1,10 @@
 # Darkmatter — Project State
 
-**Last verified:** 2026-12-26  
+**Last verified:** 2026-12-27  
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -286,3 +286,20 @@ Added v0.2-specific coverage:
 - Independent typed-IR total expression-node limit rejection while staying within expression-depth limits.
 
 The matrix `spec/V0.2_CONFORMANCE_MATRIX.md` has been updated. Issue #15 remains open. Remaining highest-priority gap is bounded parser/semantic diagnostic accumulation under the frozen 64 + DM9001 contract, followed by malformed parser-input/span coverage and remaining malformed-IR invariants.
+
+
+## 18. 2026-12-27 — v0.2 parser and semantic diagnostics hardened
+
+PR #26 is merged. It completes the bounded diagnostic-accumulation work that was the highest-priority gap in the v0.2 conformance matrix.
+
+- Parser recovery synchronizes at top-level `fn` declarations and reports multiple independent malformed-function diagnostics.
+- Parser recovery counts every function declaration, including malformed declarations, against the 256-function limit.
+- Semantic analysis accumulates independent errors across functions instead of stopping at the first invalid function.
+- To avoid cascades from invalid local state, semantic analysis reports at most the first semantic error per function.
+- Parser and semantic diagnostic collection obey the 64-diagnostic limit plus one `DM9001` suppression notice.
+- Added exact primary-span tests for malformed function names, parameter syntax/types, return signatures, missing semicolons, and missing return statements.
+- Added independent parser/semantic accumulation and suppression-cap tests.
+- The malformed-syntax span tests from PR #25 were folded into PR #26; PR #25 was closed as superseded.
+- CI run #214 passed formatting, Clippy, the complete Rust test suite, and CLI smoke checks on Rust 1.101.0.
+
+**Issue #15 remains open.** Next: continue the remaining spec-to-test audit, especially the exact diagnostic code/phase/span matrix and adversarial malformed typed-IR invariants. Preserve frozen v0.1 and v0.2 specifications; do not begin native code generation.
