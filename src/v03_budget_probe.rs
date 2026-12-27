@@ -135,11 +135,7 @@ impl ResourceLedger {
         Ok(())
     }
 
-    fn check_total(
-        &self,
-        frame_slots: usize,
-        temporary_slots: usize,
-    ) -> Result<(), ResourceError> {
+    fn check_total(&self, frame_slots: usize, temporary_slots: usize) -> Result<(), ResourceError> {
         let requested = frame_slots
             .checked_add(temporary_slots)
             .ok_or(ResourceError::ArithmeticOverflow)?;
