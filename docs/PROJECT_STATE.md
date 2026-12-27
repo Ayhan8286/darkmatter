@@ -412,7 +412,7 @@ Added negative tests proving v0.2 rejects:
 
 Duplicate/overloaded function names remain rejected by the unique function-name rule (DM3005). CI run #281 passed 139 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
 
-Issue #15 remains open for the final full-contract and v0.1 compatibility review.
+Issue #15's final full-contract and v0.1 compatibility review is complete; CI #292 is green and issue #15 is closed.
 
 
 ## 27. 2026-12-27 — verifier compilation-unit node budget proven
@@ -424,3 +424,18 @@ PR #37 is merged: https://github.com/Ayhan8286/darkmatter/pull/37
 - CI run #287 passed 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
 
 The conformance matrix now explicitly covers both parser and independent-verifier expression-node budgets across multiple functions. Issue #15 remains open for final audit and closure review.
+
+
+## 28. 2026-12-27 — DM-LANG v0.2 interpreter-backed vertical slice complete
+
+Issue #15 is complete and closed: https://github.com/Ayhan8286/darkmatter/issues/15
+
+Final audit:
+- Every normative v0.2 language rule, diagnostic code/phase/primary span, and resource limit is mapped to passing regression/conformance tests in spec/V0.2_CONFORMANCE_MATRIX.md.
+- Parser and independent verifier both have explicit compilation-unit-wide expression-node budget tests across multiple functions.
+- Function/local scope, unreachable-function checking, conditional branch syntax/laziness, evaluation order, arithmetic semantics, recursion, and call-depth boundaries are covered.
+- Excluded features (logical operators, mutation, nested functions, function values, indirect calls, and overloading) remain rejected/not implemented.
+- v0.1 conformance corpus tests/conformance.rs is unchanged. PR #16 only added the v0.2 module export to src/lib.rs; v0.1 compiler semantics remain unchanged. The CLI still defaults to v0.1.
+- Final main-branch CI run #292 passed 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
+
+**Next project phase:** do not automatically start native code generation or expand language syntax. Create a separate design issue to evaluate the next staged milestone against the bootstrap roadmap and ADR 0003. Rust remains the compiler host; DM-LANG remains Darkmatter's own language.
