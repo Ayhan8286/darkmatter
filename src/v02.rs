@@ -946,6 +946,33 @@ mod tests {
         );
         assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
     }
+
+    #[test]
+    fn malformed_function_syntax_reports_exact_primary_token_spans() {
+        let cases = [
+            ("fn () -> i64 { return 0; }", "DM2001", "("),
+            ("fn main( -> i64 { return 0; }", "DM2001", "->"),
+            ("fn main(value i64) -> i64 { return value; }", "DM2001", "i64"),
+            ("fn main(value: f64) -> i64 { return 0; }", "DM2001", "f64"),
+            ("fn main() i64 { return 0; }", "DM2001", "i64"),
+            ("fn main() -> i64 { return 0 }", "DM2001", "}"),
+            ("fn main() -> i64 { }", "DM2002", "}"),
+        ];
+
+        for (source, expected_code, expected_token) in cases {
+            let errors = parse(source).expect_err("malformed source must be rejected");
+            assert_eq!(errors[0].code, expected_code, "wrong code for {source}");
+            let span = errors[0]
+                .span
+                .expect("malformed syntax must identify its primary token");
+            assert_eq!(
+                &source[span.start..span.end],
+                expected_token,
+                "wrong primary span for {source}"
+            );
+        }
+    }
+
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
