@@ -407,3 +407,13 @@ Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not
 - Updated the conformance matrix.
 
 **Next:** final compatibility/non-goal audit, including explicit rejection coverage for features intentionally excluded from v0.2. Issue #15 remains open.
+
+
+## 25. 2026-12-27 — excluded v0.2 features explicitly rejected
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/36  
+**CI:** run #281 passed 139 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+
+Added negative coverage for logical AND/OR, nested function declarations, assignment/mutation, function values, and indirect calls. Duplicate function names/overloading remain rejected by DM3005.
+
+The conformance matrix now includes the explicitly excluded feature set. Issue #15 remains open for final end-to-end contract and v0.1 compatibility review.
