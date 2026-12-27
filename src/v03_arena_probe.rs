@@ -27,6 +27,7 @@ enum Cell {
 struct Limits {
     max_live_slots: usize,
     max_value_slots: usize,
+    max_copy_temporary_slots: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +35,7 @@ enum ArenaError {
     ArithmeticOverflow,
     ValueLimit { requested: usize, limit: usize },
     StorageLimit { requested_total: usize, limit: usize },
+    TemporaryLimit { requested: usize, limit: usize },
     AllocationFailed,
     InvalidRange,
     FuelExhausted { required: u64, remaining: u64 },
@@ -139,6 +141,12 @@ impl Arena {
             });
         }
 
+        if source.len > self.limits.max_copy_temporary_slots {
+            return Err(ArenaError::TemporaryLimit {
+                requested: source.len,
+                limit: self.limits.max_copy_temporary_slots,
+            });
+        }
         let mut snapshot = Vec::new();
         snapshot
             .try_reserve_exact(source.len)
@@ -181,6 +189,7 @@ fn test_arena() -> Arena {
     Arena::new(Limits {
         max_live_slots: 32,
         max_value_slots: 16,
+        max_copy_temporary_slots: 8,
     })
 }
 
@@ -343,4 +352,22 @@ fn zero_length_values_are_valid_and_copy_for_zero_slot_cost() {
         .unwrap();
     assert_eq!(fuel, 4);
     assert_eq!(arena.live_slots(), 0);
+}
+
+#[test]
+fn temporary_budget_is_checked_before_destination_or_fuel_changes() {
+    let mut arena = test_arena();
+    let source = arena.allocate(9).unwrap();
+    let destination = arena.allocate(9).unwrap();
+    arena.write(destination, 0, Cell::I64(123)).unwrap();
+    let mut fuel = 100;
+    assert_eq!(
+        arena.copy_atomic(source, destination, &mut fuel, 1),
+        Err(ArenaError::TemporaryLimit {
+            requested: 9,
+            limit: 8,
+        })
+    );
+    assert_eq!(arena.read(destination, 0), Ok(Cell::I64(123)));
+    assert_eq!(fuel, 100);
 }
