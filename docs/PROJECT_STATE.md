@@ -445,7 +445,7 @@ Final audit:
 
 - Created design-only issue #38: https://github.com/Ayhan8286/darkmatter/issues/38
 - The issue investigates the next coherent DM-LANG increment after v0.2: records, enums, arrays/vectors/slices, iteration, structured errors, and the memory/resource model those features require.
-- No v0.3 scope has been approved; no implementation has started.
+- The high-level v0.3 direction was approved by the project owner on 2026-12-28; detailed semantics remain provisional and no implementation has started.
 - v0.1 and v0.2 remain frozen. ADR 0003 remains accepted. Native code generation, LLVM selection, MLIR, and self-hosting remain separate future decisions.
 - Latest main verification recorded: CI run #296 passed after the documentation updates, following the completed v0.2 implementation (140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks).
 - Next exact action: work through issue #38 as a design review, then ask the owner to approve or revise the proposed next-version scope before writing a normative spec.
