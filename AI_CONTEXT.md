@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#27 are merged; PR #26 adds bounded parser/semantic diagnostic accumulation (CI #214), and PR #27 adds malformed typed-IR verifier tests (CI #221). Issue #15 remains open for the exact diagnostic matrix and remaining verifier audit.  
+**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#27 are merged; PR #26 adds bounded parser/semantic diagnostic accumulation (CI #214), and PR #27 adds malformed typed-IR verifier tests (CI #221); PR #28 adds diagnostic code/primary-span coverage (CI #231). Issue #15 remains open for the remaining lexical resource-limit spans and verifier/conformance audit.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-27
 
@@ -280,3 +280,16 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Updated `spec/V0.2_CONFORMANCE_MATRIX.md` with the new evidence.
 - Issue #15 remains open. Next priority: complete the exact diagnostic code/phase/primary-span matrix and inspect all remaining verifier branches for missing adversarial tests.
 - Preserve frozen language specifications and ADR 0003; no native backend or deferred language features yet.
+
+
+## 10K. v0.2 diagnostic code and primary-span coverage expanded (2026-12-27)
+
+- PR #28: https://github.com/Ayhan8286/darkmatter/pull/28 — merged.
+- CI run #231 passed 126 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
+- Added exact semantic spans for DM3001, DM3002, DM3003, DM3005–DM3009.
+- Added runtime operator spans for DM4001–DM4003; DM4004 call-site span was already covered.
+- Added DM5001 verifier-refusal span coverage.
+- Added DM1005 structural resource-limit spans, including a balanced AST-node overflow test independent of depth limits.
+- Added DM9001 suppression-span assertions for lexical, parser, and semantic phases.
+- Remaining exact-span gaps: DM1002 integer literal range, DM1003 source byte limit, and DM1004 token limit. DM3004 remains reserved and is not emitted by v0.2.
+- Issue #15 remains open; continue the last lexical span gaps and inspect remaining verifier/conformance gaps before closing the milestone.
