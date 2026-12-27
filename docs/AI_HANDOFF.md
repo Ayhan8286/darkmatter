@@ -369,3 +369,14 @@ Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not
 - Conditional condition evaluation is implemented once in the explicit-stack interpreter. A direct behavioural test is not possible because v0.2 expressions have no side effects; repeated evaluation is observationally equivalent for valid pure expressions.
 
 **Next:** inspect remaining independent verifier branches for missing malformed-IR mutations, especially local type table shape and unary/binary operator operand tags. Issue #15 remains open.
+
+
+## 22. 2026-12-27 — current typed-IR verifier invariant suite completed
+
+**Merged PRs:** [#32](https://github.com/Ayhan8286/darkmatter/pull/32), [#33](https://github.com/Ayhan8286/darkmatter/pull/33)
+
+- PR #32 adds malformed-IR tests for empty programs, local type-table length, unary/binary/comparison operand types, and local initializer type/table tampering. CI #256 passed 132 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- PR #33 adds direct function return-type mismatch coverage. CI #259 passed 133 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- The conformance matrix now marks every current typed-IR verifier invariant covered, including resource limits, expression depth/node budgets, call targets/arity/argument types, operator types, conditionals, slots, tables, names, and return types.
+
+**Next:** final end-to-end review of every row in `spec/V0.2_CONFORMANCE_MATRIX.md`, including preserving the v0.1 corpus and verifying no documented gaps remain. Issue #15 stays open until that review passes.
