@@ -1115,7 +1115,12 @@ mod tests {
             "(".repeat(MAX_NESTING + 1),
             ")".repeat(MAX_NESTING + 1)
         );
-        assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
+        let errors = parse(&source).unwrap_err();
+        assert_eq!(errors[0].code, "DM1005");
+        let span = errors[0].span.unwrap();
+        let expression_start = source.find("return ").unwrap() + "return ".len();
+        assert_eq!(span.start, expression_start + MAX_NESTING);
+        assert_eq!(&source[span.start..span.end], "(");
     }
 
     #[test]
