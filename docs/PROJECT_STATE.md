@@ -4,7 +4,7 @@
 **Repository:** https://github.com/Ayhan8286/darkmatter  
 **Default branch:** `main`  
 **Current stage:** DM-LANG-0.1 frozen; DM-LANG-0.2 interpreter-backed compiler implemented; final conformance and adversarial resource-safety audit ongoing  
-**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
+**Implementation status:** DM-LANG-0.1 remains frozen. DM-LANG-0.2 is implemented end-to-end in the Rust-hosted compiler with typed IR, independent verification, and a reference interpreter. PRs #16–#19 delivered the core; PR #20 added parser/IR resource-limit hardening and is merged. PR #21 replaces recursive expression evaluation with an explicit stack and is merged. PR #22 adds semantic/runtime/verifier regression coverage; PR #23 adds the v0.2 conformance matrix; PR #24 closes additional lexical, arithmetic, call-depth, and verifier-limit test gaps. PR #26 implements bounded parser recovery, semantic diagnostic accumulation across functions, diagnostic caps, and malformed-signature span tests; PR #26 is merged and CI run #214 passed formatting, Clippy, tests, and CLI smoke checks. PR #27 adds adversarial typed-IR verifier tests for entry points, duplicate function identity, call arity, slots, and duplicate names; it is merged with CI run #221 green. Main CI run #175 passed after PR #20; PR CI run #177 passed 103 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0. Main CI run #186 also passed after the session's documentation updates.
 
 This is the canonical factual snapshot. Update it from the live repository and actual test results at every substantial milestone.
 
@@ -303,3 +303,19 @@ PR #26 is merged. It completes the bounded diagnostic-accumulation work that was
 - CI run #214 passed formatting, Clippy, the complete Rust test suite, and CLI smoke checks on Rust 1.101.0.
 
 **Issue #15 remains open.** Next: continue the remaining spec-to-test audit, especially the exact diagnostic code/phase/span matrix and adversarial malformed typed-IR invariants. Preserve frozen v0.1 and v0.2 specifications; do not begin native code generation.
+
+
+## 19. 2026-12-27 — malformed typed-IR verifier invariants covered
+
+PR #27 is merged: https://github.com/Ayhan8286/darkmatter/pull/27
+
+Added independent verifier regression tests for:
+- Invalid entry-function index and invalid required `main() -> i64` signature.
+- Duplicate function identity.
+- Malformed call argument count.
+- Corrupted parameter and local slots.
+- Duplicate parameter/local names in typed IR.
+
+CI run #221 passed formatting, Clippy, the full Rust test suite, and CLI smoke checks on Rust 1.101.0.
+
+The conformance matrix now marks these specific verifier invariants covered. Issue #15 remains open. Continue the remaining exact diagnostic code/phase/primary-span audit and add malformed-IR cases for any verifier branches not yet independently exercised. Do not close issue #15 or begin native code generation until every remaining matrix gap is resolved.
