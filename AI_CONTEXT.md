@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#27 are merged; PR #26 adds bounded parser/semantic diagnostic accumulation (CI #214), and PR #27 adds malformed typed-IR verifier tests (CI #221); PR #28 adds diagnostic code/primary-span coverage (CI #231). Issue #15 remains open for the remaining lexical resource-limit spans and verifier/conformance audit.  
+**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#27 are merged; PR #26 adds bounded parser/semantic diagnostic accumulation (CI #214), and PR #27 adds malformed typed-IR verifier tests (CI #221); PR #28 adds semantic/runtime/resource diagnostic spans (CI #231); PR #29 covers DM1002/DM1003/DM1004 and PR #30 covers DM1005 nesting spans. All emitted v0.2 diagnostic code/phase/primary-span families are now covered by tests. Issue #15 remains open for remaining semantic/runtime and malformed-IR conformance.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-27
 
@@ -293,3 +293,13 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Added DM9001 suppression-span assertions for lexical, parser, and semantic phases.
 - Remaining exact-span gaps: DM1002 integer literal range, DM1003 source byte limit, and DM1004 token limit. DM3004 remains reserved and is not emitted by v0.2.
 - Issue #15 remains open; continue the last lexical span gaps and inspect remaining verifier/conformance gaps before closing the milestone.
+
+
+## 10L. All emitted v0.2 diagnostic primary spans covered (2026-12-27)
+
+- PR #29: https://github.com/Ayhan8286/darkmatter/pull/29 — merged; CI #238 passed 127 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- PR #30: https://github.com/Ayhan8286/darkmatter/pull/30 — merged; CI #240 passed formatting, Clippy, the full test suite, and CLI smoke checks.
+- DM1002, DM1003, and DM1004 now have exact lexical resource diagnostic spans.
+- DM1005 expression-nesting overflow now has an exact primary-span assertion.
+- The conformance matrix records code/phase/primary-span coverage for all emitted v0.2 diagnostics: DM1001–DM1005, DM2001–DM2002, DM3001–DM3003 and DM3005–DM3009, DM4001–DM4004, DM5001, and DM9001. DM3004 is reserved and not emitted.
+- Issue #15 remains open for remaining semantic/runtime edge cases and malformed-IR/verifier conformance. Do not begin native code generation yet.
