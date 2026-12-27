@@ -461,3 +461,15 @@ Final audit:
 - PR #39 handoff-documentation CI run #303 passed. PR #40 CI run #305 was queued/in progress at last check; do not claim it passed until confirmed.
 
 **Current exact next action:** review the v0.3 semantic and grammar drafts in PR #40. Resolve the explicit freeze gates, then freeze the normative spec and open a separate implementation issue only after owner approval.
+
+
+## 13. v0.3 resource-model and conformance research
+
+- Source review confirmed the v0.2 limits in src/v02.rs and spec/V0.2_LANGUAGE_SPEC.md: 1 MiB source, 65,536 tokens, 128 nesting, 256 functions, 64 parameters/function, 4,096 locals/function, 16,384 expression nodes, 64 diagnostics + DM9001, and 256 active frames. These remain frozen for v0.2.
+- The v0.2 typed IR uses primitive i64/bool values; its verifier checks expression typing/slots/depth/nodes, and its interpreter uses an explicit expression task/value stack with a 256-frame call limit.
+- PR #40 now also contains docs/V0.3_RESOURCE_MODEL_RESEARCH.md and spec/V0.3_CONFORMANCE_MATRIX_DRAFT.md.
+- Issue #41 tracks deriving aggregate layout, storage budgets, and deterministic fuel. It is design/research only; no v0.3 implementation is authorized.
+- Resource model recommendation: canonical Darkmatter logical layout independent of Rust layout; reject recursive by-value aggregate cycles; checked size arithmetic; preflight allocation/copy; deterministic abstract-machine fuel; verifier recomputes layouts, storage, mutability provenance, and fuel points.
+- Exact numeric limits remain unselected until a representation and worst-case memory formulas are tested.
+
+**Next exact action:** resolve the representation and resource model in issue #41, then revise the v0.3 spec and conformance matrix for owner review.
