@@ -1991,6 +1991,11 @@ mod semantic_tests {
         compile(source).map_err(|errors| errors[0].code.to_owned())
     }
 
+    fn run_program(source: &str) -> Result<i64, String> {
+        let program = run_compile(source)?;
+        interpret(&program).map_err(|error| error.code.to_owned())
+    }
+
     #[test]
     fn accumulates_semantic_errors_across_independent_functions() {
         let source = concat!(
@@ -2033,10 +2038,10 @@ mod semantic_tests {
             "fn main() -> i64 { let value = 2; return value; } ",
             "fn helper() -> i64 { let value = 1; return value; }"
         );
-        assert_eq!(run(source), Ok(2));
+        assert_eq!(run_program(source), Ok(2));
 
         let parameter_initializer = "fn helper(seed: i64) -> i64 { let copy = seed; return copy; } fn main() -> i64 { return helper(42); }";
-        assert_eq!(run(parameter_initializer), Ok(42));
+        assert_eq!(run_program(parameter_initializer), Ok(42));
 
         let unreachable_error =
             compile("fn main() -> i64 { return 0; } fn unused() -> i64 { return missing; }")
