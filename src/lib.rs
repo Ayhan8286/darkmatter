@@ -1603,3 +1603,7 @@ mod v03_budget_probe;
 // Isolated test-only scoped execution-machine prototype.
 #[cfg(test)]
 mod v03_machine_probe;
+
+// Isolated test-only single-arena execution-storage prototype.
+#[cfg(test)]
+mod v03_flat_arena_probe;
