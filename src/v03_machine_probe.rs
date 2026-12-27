@@ -1,0 +1,596 @@
+//! Test-only scoped execution-machine prototype for v0.3 resource research.
+//!
+//! This is deliberately not connected to the compiler, typed IR, verifier, CLI,
+//! or production interpreter. It tests explicit frames/tasks, shared budgets,
+//! scoped temporary storage, and preflight fuel/mutation behavior.
+
+use std::cell::RefCell;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::rc::Rc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Limits {
+    max_frames: usize,
+    max_slots_per_frame: usize,
+    max_frame_slots: usize,
+    max_temporary_slots: usize,
+    max_task_entries: usize,
+    max_total_slots: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Usage {
+    frame_slots: usize,
+    temporary_slots: usize,
+    task_entries: usize,
+}
+
+impl Usage {
+    fn total_slots(self) -> Result<usize, MachineError> {
+        self.frame_slots
+            .checked_add(self.temporary_slots)
+            .ok_or(MachineError::ArithmeticOverflow)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cell {
+    Empty,
+    I64(i64),
+    Bool(bool),
+    Tag(u32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Task {
+    Evaluate(u32),
+    Jump(u32),
+    Return,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Frame {
+    function_id: u32,
+    program_counter: u32,
+    locals: Vec<Cell>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TempRange {
+    start: usize,
+    len: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum MachineError {
+    FrameLimit,
+    FrameSlotLimit { requested: usize, limit: usize },
+    FrameStorageLimit { requested: usize, limit: usize },
+    TemporaryLimit { requested: usize, limit: usize },
+    TaskLimit { requested: usize, limit: usize },
+    TotalSlotLimit { requested: usize, limit: usize },
+    ArithmeticOverflow,
+    AllocationFailed,
+    EmptyFrameStack,
+    EmptyTaskStack,
+    InvalidLocal,
+    InvalidTemporary,
+    FuelExhausted { required: u64, remaining: u64 },
+}
+
+#[derive(Debug)]
+struct Machine {
+    limits: Limits,
+    usage: Rc<RefCell<Usage>>,
+    frames: Vec<Frame>,
+    tasks: Vec<Task>,
+    temporary_cells: Rc<RefCell<Vec<Cell>>>,
+    fuel_remaining: u64,
+}
+
+impl Machine {
+    fn new(limits: Limits, fuel: u64) -> Self {
+        Self {
+            limits,
+            usage: Rc::new(RefCell::new(Usage::default())),
+            frames: Vec::new(),
+            tasks: Vec::new(),
+            temporary_cells: Rc::new(RefCell::new(Vec::new())),
+            fuel_remaining: fuel,
+        }
+    }
+
+    fn usage(&self) -> Usage {
+        *self.usage.borrow()
+    }
+
+    fn frame_depth(&self) -> usize {
+        self.frames.len()
+    }
+
+    fn task_depth(&self) -> usize {
+        self.tasks.len()
+    }
+
+    fn temporary_len(&self) -> usize {
+        self.temporary_cells.borrow().len()
+    }
+
+    fn fuel_remaining(&self) -> u64 {
+        self.fuel_remaining
+    }
+
+    fn check_total(&self, frame_slots: usize, temporary_slots: usize) -> Result<(), MachineError> {
+        let requested = frame_slots
+            .checked_add(temporary_slots)
+            .ok_or(MachineError::ArithmeticOverflow)?;
+        if requested > self.limits.max_total_slots {
+            return Err(MachineError::TotalSlotLimit {
+                requested,
+                limit: self.limits.max_total_slots,
+            });
+        }
+        Ok(())
+    }
+
+    fn push_frame(&mut self, function_id: u32, local_count: usize) -> Result<(), MachineError> {
+        if self.frames.len() >= self.limits.max_frames {
+            return Err(MachineError::FrameLimit);
+        }
+        if local_count > self.limits.max_slots_per_frame {
+            return Err(MachineError::FrameSlotLimit {
+                requested: local_count,
+                limit: self.limits.max_slots_per_frame,
+            });
+        }
+
+        let current = self.usage();
+        let next_frame_slots = current
+            .frame_slots
+            .checked_add(local_count)
+            .ok_or(MachineError::ArithmeticOverflow)?;
+        if next_frame_slots > self.limits.max_frame_slots {
+            return Err(MachineError::FrameStorageLimit {
+                requested: next_frame_slots,
+                limit: self.limits.max_frame_slots,
+            });
+        }
+        self.check_total(next_frame_slots, current.temporary_slots)?;
+
+        let mut locals = Vec::new();
+        locals
+            .try_reserve_exact(local_count)
+            .map_err(|_| MachineError::AllocationFailed)?;
+        locals.resize(local_count, Cell::Empty);
+        self.frames
+            .try_reserve(1)
+            .map_err(|_| MachineError::AllocationFailed)?;
+
+        // Commit only after every limit check and allocation succeeds.
+        self.frames.push(Frame {
+            function_id,
+            program_counter: 0,
+            locals,
+        });
+        self.usage.borrow_mut().frame_slots = next_frame_slots;
+        Ok(())
+    }
+
+    fn pop_frame(&mut self) -> Result<Frame, MachineError> {
+        let frame = self
+            .frames
+            .pop()
+            .ok_or(MachineError::EmptyFrameStack)?;
+        let mut usage = self.usage.borrow_mut();
+        usage.frame_slots = usage
+            .frame_slots
+            .checked_sub(frame.locals.len())
+            .expect("frame storage accounting invariant");
+        Ok(frame)
+    }
+
+    fn set_program_counter(&mut self, next: u32) -> Result<(), MachineError> {
+        let frame = self
+            .frames
+            .last_mut()
+            .ok_or(MachineError::EmptyFrameStack)?;
+        frame.program_counter = next;
+        Ok(())
+    }
+
+    fn read_local(&self, frame_index: usize, slot: usize) -> Result<Cell, MachineError> {
+        self.frames
+            .get(frame_index)
+            .and_then(|frame| frame.locals.get(slot))
+            .copied()
+            .ok_or(MachineError::InvalidLocal)
+    }
+
+    fn write_local(
+        &mut self,
+        frame_index: usize,
+        slot: usize,
+        value: Cell,
+        fuel_cost: u64,
+    ) -> Result<(), MachineError> {
+        self.charge(fuel_cost)?;
+        let local = self
+            .frames
+            .get_mut(frame_index)
+            .and_then(|frame| frame.locals.get_mut(slot))
+            .ok_or(MachineError::InvalidLocal)?;
+        *local = value;
+        Ok(())
+    }
+
+    fn push_task(&mut self, task: Task) -> Result<(), MachineError> {
+        let next = self
+            .usage()
+            .task_entries
+            .checked_add(1)
+            .ok_or(MachineError::ArithmeticOverflow)?;
+        if next > self.limits.max_task_entries {
+            return Err(MachineError::TaskLimit {
+                requested: next,
+                limit: self.limits.max_task_entries,
+            });
+        }
+        self.tasks
+            .try_reserve(1)
+            .map_err(|_| MachineError::AllocationFailed)?;
+        self.tasks.push(task);
+        self.usage.borrow_mut().task_entries = next;
+        Ok(())
+    }
+
+    fn pop_task(&mut self) -> Result<Task, MachineError> {
+        let task = self.tasks.pop().ok_or(MachineError::EmptyTaskStack)?;
+        let mut usage = self.usage.borrow_mut();
+        usage.task_entries = usage
+            .task_entries
+            .checked_sub(1)
+            .expect("task accounting invariant");
+        Ok(task)
+    }
+
+    fn charge(&mut self, cost: u64) -> Result<(), MachineError> {
+        let remaining = self.fuel_remaining;
+        let next = remaining
+            .checked_sub(cost)
+            .ok_or(MachineError::FuelExhausted {
+                required: cost,
+                remaining,
+            })?;
+        self.fuel_remaining = next;
+        Ok(())
+    }
+
+    fn with_temporary<T>(
+        &mut self,
+        slots: usize,
+        operation: impl FnOnce(&mut Self, TempRange) -> Result<T, MachineError>,
+    ) -> Result<T, MachineError> {
+        let current = self.usage();
+        let next_temporary = current
+            .temporary_slots
+            .checked_add(slots)
+            .ok_or(MachineError::ArithmeticOverflow)?;
+        if next_temporary > self.limits.max_temporary_slots {
+            return Err(MachineError::TemporaryLimit {
+                requested: next_temporary,
+                limit: self.limits.max_temporary_slots,
+            });
+        }
+        self.check_total(current.frame_slots, next_temporary)?;
+
+        let start = self.temporary_len();
+        self.temporary_cells
+            .borrow_mut()
+            .try_reserve_exact(slots)
+            .map_err(|_| MachineError::AllocationFailed)?;
+        self.usage.borrow_mut().temporary_slots = next_temporary;
+        self.temporary_cells
+            .borrow_mut()
+            .resize(start + slots, Cell::Empty);
+
+        // Drop releases both the logical reservation and its live cells,
+        // including on early return or panic. Nested scopes must be LIFO.
+        let scope = TemporaryScope {
+            usage: Rc::clone(&self.usage),
+            cells: Rc::clone(&self.temporary_cells),
+            start,
+            slots,
+        };
+        let result = operation(
+            self,
+            TempRange {
+                start,
+                len: slots,
+            },
+        );
+        drop(scope);
+        result
+    }
+
+    fn read_temporary(&self, range: TempRange, index: usize) -> Result<Cell, MachineError> {
+        if index >= range.len {
+            return Err(MachineError::InvalidTemporary);
+        }
+        self.temporary_cells
+            .borrow()
+            .get(range.start + index)
+            .copied()
+            .ok_or(MachineError::InvalidTemporary)
+    }
+
+    fn write_temporary(
+        &mut self,
+        range: TempRange,
+        index: usize,
+        value: Cell,
+        fuel_cost: u64,
+    ) -> Result<(), MachineError> {
+        if index >= range.len {
+            return Err(MachineError::InvalidTemporary);
+        }
+        self.charge(fuel_cost)?;
+        let cell = self
+            .temporary_cells
+            .borrow_mut()
+            .get_mut(range.start + index)
+            .ok_or(MachineError::InvalidTemporary)?;
+        *cell = value;
+        Ok(())
+    }
+}
+
+struct TemporaryScope {
+    usage: Rc<RefCell<Usage>>,
+    cells: Rc<RefCell<Vec<Cell>>>,
+    start: usize,
+    slots: usize,
+}
+
+impl Drop for TemporaryScope {
+    fn drop(&mut self) {
+        self.cells.borrow_mut().truncate(self.start);
+        let mut usage = self.usage.borrow_mut();
+        usage.temporary_slots = usage
+            .temporary_slots
+            .checked_sub(self.slots)
+            .expect("temporary storage accounting invariant");
+    }
+}
+
+fn test_machine() -> Machine {
+    Machine::new(
+        Limits {
+            max_frames: 4,
+            max_slots_per_frame: 8,
+            max_frame_slots: 24,
+            max_temporary_slots: 12,
+            max_task_entries: 8,
+            max_total_slots: 30,
+        },
+        100,
+    )
+}
+
+#[test]
+fn nested_temporary_scopes_release_in_lifo_order() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 8).unwrap();
+
+    machine
+        .with_temporary(4, |machine, outer| {
+            machine
+                .write_temporary(outer, 0, Cell::I64(17), 1)
+                .unwrap();
+            machine.with_temporary(3, |machine, inner| {
+                assert_eq!(machine.temporary_len(), 7);
+                assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::I64(17)));
+                machine.write_temporary(inner, 2, Cell::Bool(true), 1)?;
+                Ok(())
+            })?;
+            assert_eq!(machine.temporary_len(), 4);
+            assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::I64(17)));
+            Ok(())
+        })
+        .unwrap();
+
+    assert_eq!(machine.temporary_len(), 0);
+    assert_eq!(machine.usage().temporary_slots, 0);
+    assert_eq!(machine.usage().frame_slots, 8);
+}
+
+#[test]
+fn temporary_scope_releases_on_error_and_panic() {
+    let mut machine = test_machine();
+    let failed: Result<(), MachineError> =
+        machine.with_temporary(5, |_machine, _range| Err(MachineError::InvalidTemporary));
+    assert_eq!(failed, Err(MachineError::InvalidTemporary));
+    assert_eq!(machine.temporary_len(), 0);
+    assert_eq!(machine.usage().temporary_slots, 0);
+
+    let panic_result = catch_unwind(AssertUnwindSafe(|| {
+        let _ = machine.with_temporary(6, |_machine, _range| -> Result<(), MachineError> {
+            panic!("simulated host unwind");
+        });
+    }));
+    assert!(panic_result.is_err());
+    assert_eq!(machine.temporary_len(), 0);
+    assert_eq!(machine.usage().temporary_slots, 0);
+}
+
+#[test]
+fn frame_and_temporary_storage_share_one_atomic_total_budget() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 24).unwrap();
+    let before = machine.usage();
+
+    let result = machine.with_temporary(7, |_machine, _range| Ok(()));
+    assert_eq!(
+        result,
+        Err(MachineError::TotalSlotLimit {
+            requested: 31,
+            limit: 30,
+        })
+    );
+    assert_eq!(machine.usage(), before);
+    assert_eq!(machine.temporary_len(), 0);
+}
+
+#[test]
+fn recursive_frames_retain_slots_until_each_return() {
+    let mut machine = test_machine();
+    machine.push_frame(7, 6).unwrap();
+    machine.push_frame(7, 6).unwrap();
+    machine.push_frame(7, 6).unwrap();
+    assert_eq!(machine.frame_depth(), 3);
+    assert_eq!(machine.usage().frame_slots, 18);
+
+    let returned = machine.pop_frame().unwrap();
+    assert_eq!(returned.function_id, 7);
+    assert_eq!(machine.usage().frame_slots, 12);
+    machine.push_frame(9, 8).unwrap();
+    assert_eq!(machine.usage().frame_slots, 20);
+}
+
+#[test]
+fn explicit_program_counter_and_task_stack_are_bounded() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 1).unwrap();
+    machine.set_program_counter(12).unwrap();
+    machine.push_task(Task::Evaluate(4)).unwrap();
+    machine.push_task(Task::Jump(12)).unwrap();
+    assert_eq!(machine.task_depth(), 2);
+    assert_eq!(machine.pop_task(), Ok(Task::Jump(12)));
+    assert_eq!(machine.pop_task(), Ok(Task::Evaluate(4)));
+    assert_eq!(machine.usage().task_entries, 0);
+    assert_eq!(machine.pop_task(), Err(MachineError::EmptyTaskStack));
+}
+
+#[test]
+fn frame_and_task_limit_failures_do_not_change_state() {
+    let mut machine = test_machine();
+    for id in 0..4 {
+        machine.push_frame(id, 1).unwrap();
+    }
+    let before_frames = machine.usage();
+    assert_eq!(machine.push_frame(5, 1), Err(MachineError::FrameLimit));
+    assert_eq!(machine.usage(), before_frames);
+    assert_eq!(machine.frame_depth(), 4);
+
+    for id in 0..8 {
+        machine.push_task(Task::Evaluate(id)).unwrap();
+    }
+    let before_tasks = machine.usage();
+    assert_eq!(
+        machine.push_task(Task::Return),
+        Err(MachineError::TaskLimit {
+            requested: 9,
+            limit: 8,
+        })
+    );
+    assert_eq!(machine.usage(), before_tasks);
+    assert_eq!(machine.task_depth(), 8);
+}
+
+#[test]
+fn fuel_is_preflighted_and_failed_mutations_are_atomic() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 1).unwrap();
+    machine
+        .write_local(0, 0, Cell::I64(10), 3)
+        .unwrap();
+    let fuel_before = machine.fuel_remaining();
+
+    assert_eq!(
+        machine.write_local(0, 0, Cell::I64(99), 1_000),
+        Err(MachineError::FuelExhausted {
+            required: 1_000,
+            remaining: fuel_before,
+        })
+    );
+    assert_eq!(machine.read_local(0, 0), Ok(Cell::I64(10)));
+    assert_eq!(machine.fuel_remaining(), fuel_before);
+
+    machine
+        .with_temporary(1, |machine, range| {
+            let remaining = machine.fuel_remaining();
+            assert_eq!(
+                machine.write_temporary(range, 0, Cell::Tag(4), remaining + 1),
+                Err(MachineError::FuelExhausted {
+                    required: remaining + 1,
+                    remaining,
+                })
+            );
+            assert_eq!(machine.read_temporary(range, 0), Ok(Cell::Empty));
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn successful_fuel_charge_precedes_a_single_mutation() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 1).unwrap();
+    let before = machine.fuel_remaining();
+    machine
+        .write_local(0, 0, Cell::I64(42), 7)
+        .unwrap();
+    assert_eq!(machine.read_local(0, 0), Ok(Cell::I64(42)));
+    assert_eq!(machine.fuel_remaining(), before - 7);
+}
+
+#[test]
+fn loop_like_program_counter_transitions_use_no_host_recursion() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 1).unwrap();
+    let mut iterations = 0_u32;
+
+    while iterations < 20 {
+        machine.set_program_counter(iterations).unwrap();
+        machine.charge(1).unwrap();
+        iterations += 1;
+    }
+
+    assert_eq!(iterations, 20);
+    assert_eq!(machine.fuel_remaining(), 80);
+    assert_eq!(machine.frames[0].program_counter, 19);
+}
+
+#[test]
+fn aggregate_storage_and_task_counters_return_to_zero_after_execution() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 3).unwrap();
+    machine.push_task(Task::Evaluate(0)).unwrap();
+    machine
+        .with_temporary(5, |machine, range| {
+            machine.write_temporary(range, 4, Cell::I64(99), 1)?;
+            Ok(())
+        })
+        .unwrap();
+    machine.pop_task().unwrap();
+    machine.pop_frame().unwrap();
+
+    assert_eq!(machine.usage(), Usage::default());
+    assert_eq!(machine.temporary_len(), 0);
+}
+
+#[test]
+fn temporary_and_frame_storage_limits_are_checked_independently() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 9).unwrap_err();
+    assert_eq!(machine.usage(), Usage::default());
+
+    let result = machine.with_temporary(13, |_machine, _range| Ok(()));
+    assert_eq!(
+        result,
+        Err(MachineError::TemporaryLimit {
+            requested: 13,
+            limit: 12,
+        })
+    );
+    assert_eq!(machine.usage(), Usage::default());
+}
