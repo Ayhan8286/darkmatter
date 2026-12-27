@@ -900,7 +900,7 @@ mod tests {
         for expression in [
             "1 < 2 < 3",
             "1 == 2 == 3",
-            "1 < 2 == true < 3",
+            "1 < 2 == 3 == false",
             "true == 2 < 3 == false",
         ] {
             let source =
