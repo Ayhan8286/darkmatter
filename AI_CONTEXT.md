@@ -333,3 +333,12 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Added parser and independent verifier coverage proving parameters count toward the per-function local-binding limit.
 - No language or resource limit changed.
 - Issue #15 remains open for final end-to-end review of the v0.2 contract and v0.1 compatibility.
+
+
+## 10P. Function scope and conditional branch syntax covered (2026-12-27)
+
+- PR #35: https://github.com/Ayhan8286/darkmatter/pull/35 — merged.
+- CI run #274 passed 138 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- Tests prove all functions are checked even when unreachable, locals with the same name are independent across functions, parameters are visible in local initializers, and a local is not visible in its own initializer.
+- Conditional branches reject declarations, return, and multiple expressions.
+- Issue #15 remains open for final compatibility/non-goal review.
