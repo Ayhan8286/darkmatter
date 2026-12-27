@@ -1023,6 +1023,52 @@ mod tests {
     }
 
     #[test]
+    fn parser_counts_expression_nodes_across_the_compilation_unit() {
+        fn balanced_sum(leaves: usize) -> String {
+            if leaves == 1 {
+                return "1".to_owned();
+            }
+            let left_leaves = leaves / 2;
+            format!(
+                "({} + {})",
+                balanced_sum(left_leaves),
+                balanced_sum(leaves - left_leaves)
+            )
+        }
+
+        let expression = balanced_sum(MAX_EXPRESSION_NODES / 4 + 1);
+        let one_function = format!("fn main() -> i64 {{ return {expression}; }}");
+        assert!(parse(&one_function).is_ok());
+
+        let two_functions = format!(
+            "fn main() -> i64 {{ return {expression}; }} fn helper() -> i64 {{ return {expression}; }}"
+        );
+        assert_eq!(parse(&two_functions).unwrap_err()[0].code, "DM1005");
+    }
+
+    #[test]
+    fn parser_counts_parameters_toward_the_per_function_local_limit() {
+        let parameters = (0..MAX_PARAMETERS)
+            .map(|index| format!("p{index}: i64"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let local_count = MAX_LOCALS - MAX_PARAMETERS + 1;
+        let locals = (0..local_count)
+            .map(|index| format!("let v{index} = 0;"))
+            .collect::<String>();
+        let source = format!(
+            "fn helper({parameters}) -> i64 {{ {locals} return 0; }} fn main() -> i64 {{ return 0; }}"
+        );
+
+        let errors = parse(&source).unwrap_err();
+        assert_eq!(errors[0].code, "DM1005");
+        let span = errors[0].span.unwrap();
+        assert_eq!(&source[span.start..span.end], "let");
+        let excess_let = source.match_indices("let").nth(MAX_LOCALS - MAX_PARAMETERS).unwrap().0;
+        assert_eq!(span.start, excess_let);
+    }
+
+    #[test]
     fn structural_resource_limit_diagnostics_point_to_the_excess_token() {
         let declarations = "fn f() -> i64 { return 0; }".repeat(MAX_FUNCTIONS);
         let function_source = format!("{declarations}fn main() -> i64 {{ return 0; }}");
@@ -2284,6 +2330,30 @@ mod semantic_tests {
         too_many_locals.functions.push(helper);
         assert!(
             verify_typed(&too_many_locals)
+                .unwrap_err()
+                .contains("local count")
+        );
+    }
+
+    #[test]
+    fn verifier_counts_parameters_toward_the_per_function_local_limit() {
+        let mut program = run_compile("fn main() -> i64 { return 0; }").unwrap();
+        let span = program.functions[0].span;
+        let mut helper = program.functions[0].clone();
+        helper.name = "helper".to_owned();
+        helper.parameters = (0..MAX_PARAMETERS)
+            .map(|slot| TypedParameter {
+                name: format!("p{slot}"),
+                slot,
+                ty: Type::I64,
+                span,
+            })
+            .collect();
+        helper.local_types = vec![Type::I64; MAX_LOCALS + 1];
+        program.functions.push(helper);
+
+        assert!(
+            verify_typed(&program)
                 .unwrap_err()
                 .contains("local count")
         );
