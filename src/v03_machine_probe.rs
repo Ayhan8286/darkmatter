@@ -73,6 +73,16 @@ enum MachineError {
     FuelExhausted { required: u64, remaining: u64 },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct VectorFootprint {
+    frame_metadata_bytes: usize,
+    frame_local_capacity_bytes: usize,
+    task_capacity_bytes: usize,
+    temporary_region_metadata_bytes: usize,
+    temporary_cell_capacity_bytes: usize,
+    total_vector_payload_capacity_bytes: usize,
+}
+
 #[derive(Debug)]
 struct Machine {
     limits: Limits,
@@ -121,6 +131,64 @@ impl Machine {
 
     fn fuel_remaining(&self) -> u64 {
         self.fuel_remaining
+    }
+
+    fn vector_payload_footprint(&self) -> Result<VectorFootprint, MachineError> {
+        fn capacity_bytes(capacity: usize, element_size: usize) -> Result<usize, MachineError> {
+            capacity
+                .checked_mul(element_size)
+                .ok_or(MachineError::ArithmeticOverflow)
+        }
+
+        let frame_metadata_bytes =
+            capacity_bytes(self.frames.capacity(), std::mem::size_of::<Frame>())?;
+        let frame_local_capacity_bytes = self.frames.iter().try_fold(
+            0_usize,
+            |total, frame| {
+                let bytes =
+                    capacity_bytes(frame.locals.capacity(), std::mem::size_of::<Cell>())?;
+                total
+                    .checked_add(bytes)
+                    .ok_or(MachineError::ArithmeticOverflow)
+            },
+        )?;
+        let task_capacity_bytes =
+            capacity_bytes(self.tasks.capacity(), std::mem::size_of::<Task>())?;
+        let regions = self.temporary_regions.borrow();
+        let temporary_region_metadata_bytes =
+            capacity_bytes(regions.capacity(), std::mem::size_of::<Vec<Cell>>())?;
+        let temporary_cell_capacity_bytes = regions.iter().try_fold(
+            0_usize,
+            |total, cells| {
+                let bytes = capacity_bytes(cells.capacity(), std::mem::size_of::<Cell>())?;
+                total
+                    .checked_add(bytes)
+                    .ok_or(MachineError::ArithmeticOverflow)
+            },
+        )?;
+
+        let total_vector_payload_capacity_bytes = [
+            frame_metadata_bytes,
+            frame_local_capacity_bytes,
+            task_capacity_bytes,
+            temporary_region_metadata_bytes,
+            temporary_cell_capacity_bytes,
+        ]
+        .into_iter()
+        .try_fold(0_usize, |total, bytes| {
+            total
+                .checked_add(bytes)
+                .ok_or(MachineError::ArithmeticOverflow)
+        })?;
+
+        Ok(VectorFootprint {
+            frame_metadata_bytes,
+            frame_local_capacity_bytes,
+            task_capacity_bytes,
+            temporary_region_metadata_bytes,
+            temporary_cell_capacity_bytes,
+            total_vector_payload_capacity_bytes,
+        })
     }
 
     fn check_total(&self, frame_slots: usize, temporary_slots: usize) -> Result<(), MachineError> {
@@ -649,6 +717,38 @@ fn loop_like_program_counter_transitions_use_no_host_recursion() {
     assert_eq!(iterations, 20);
     assert_eq!(machine.fuel_remaining(), 80);
     assert_eq!(machine.frames[0].program_counter, 19);
+}
+
+#[test]
+fn vector_footprint_measures_owned_capacity_and_temporary_buffers_are_freed() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 3).unwrap();
+    machine.push_task(Task::Evaluate(0)).unwrap();
+
+    let before = machine.vector_payload_footprint().unwrap();
+    assert!(before.frame_metadata_bytes > 0);
+    assert!(before.frame_local_capacity_bytes >= 3 * std::mem::size_of::<Cell>());
+    assert!(before.task_capacity_bytes > 0);
+
+    machine
+        .with_temporary(5, |machine, _range| {
+            let during = machine.vector_payload_footprint()?;
+            assert!(
+                during.temporary_cell_capacity_bytes
+                    >= 5 * std::mem::size_of::<Cell>()
+            );
+            assert!(during.total_vector_payload_capacity_bytes
+                >= before.total_vector_payload_capacity_bytes);
+            Ok(())
+        })
+        .unwrap();
+
+    let after = machine.vector_payload_footprint().unwrap();
+    assert_eq!(after.temporary_cell_capacity_bytes, 0);
+    assert!(after.temporary_region_metadata_bytes >= before.temporary_region_metadata_bytes);
+    assert!(after.total_vector_payload_capacity_bytes
+        <= before.total_vector_payload_capacity_bytes
+            + after.temporary_region_metadata_bytes);
 }
 
 #[test]
