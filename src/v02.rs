@@ -2381,6 +2381,46 @@ mod semantic_tests {
     }
 
     #[test]
+    fn verifier_counts_expression_nodes_across_the_compilation_unit() {
+        fn balanced_expression(depth: u32, span: Span) -> TypedExpr {
+            if depth == 0 {
+                return TypedExpr {
+                    kind: TypedExprKind::I64(1),
+                    ty: Type::I64,
+                    span,
+                };
+            }
+            TypedExpr {
+                kind: TypedExprKind::Binary {
+                    op: BinaryOp::Add,
+                    left: Box::new(balanced_expression(depth - 1, span)),
+                    right: Box::new(balanced_expression(depth - 1, span)),
+                    operator_span: span,
+                },
+                ty: Type::I64,
+                span,
+            }
+        }
+
+        let source = "fn main() -> i64 { return 0; } fn helper() -> i64 { return 0; }";
+        let mut program = run_compile(source).unwrap();
+        let span = program.functions[0].return_value.span;
+        let expression = balanced_expression(13, span);
+
+        let mut individually_valid = program.clone();
+        individually_valid.functions[0].return_value = expression.clone();
+        assert!(verify_typed(&individually_valid).is_ok());
+
+        program.functions[0].return_value = expression.clone();
+        program.functions[1].return_value = expression;
+        assert!(
+            verify_typed(&program)
+                .unwrap_err()
+                .contains("expression node count exceeds the limit")
+        );
+    }
+
+    #[test]
     fn verifier_rejects_parameter_and_local_resource_limit_violations() {
         let mut too_many_parameters = run_compile("fn main() -> i64 { return 42; }").unwrap();
         let span = too_many_parameters.functions[0].span;
