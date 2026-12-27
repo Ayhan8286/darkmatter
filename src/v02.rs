@@ -457,9 +457,10 @@ impl Parser {
     fn parse_program(&mut self) -> Result<Program, Vec<Diagnostic>> {
         let mut functions = Vec::new();
         let mut diagnostics = Vec::new();
+        let mut function_declarations = 0usize;
 
         while matches!(self.current().kind, TokenKind::Fn) {
-            if functions.len() >= MAX_FUNCTIONS {
+            if function_declarations >= MAX_FUNCTIONS {
                 push_v02_diagnostic(
                     &mut diagnostics,
                     self.limit_error(format!(
@@ -469,6 +470,7 @@ impl Parser {
                 break;
             }
 
+            function_declarations += 1;
             match self.parse_function() {
                 Ok(function) => functions.push(function),
                 Err(error) => {
