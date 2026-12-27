@@ -913,10 +913,7 @@ mod tests {
     fn allows_mixed_precedence_comparison_and_equality() {
         assert!(parse("fn main() -> i64 { return if 1 < 2 == true { 1 } else { 0 }; }").is_ok());
         assert!(parse("fn main() -> i64 { return if true == 2 < 3 { 1 } else { 0 }; }").is_ok());
-        assert!(
-            parse("fn main() -> i64 { return if (1 < 2) == (2 < 3) { 1 } else { 0 }; }")
-                .is_ok()
-        );
+        assert!(parse("fn main() -> i64 { return if (1 < 2) == (2 < 3) { 1 } else { 0 }; }").is_ok());
     }
 
     #[test]
@@ -2903,10 +2900,7 @@ mod interpreter_tests {
 
     #[test]
     fn preserves_left_associativity_and_mixed_comparison_precedence() {
-        assert_eq!(
-            run("fn main() -> i64 { return 20 - 5 - 3; }"),
-            Ok(12)
-        );
+        assert_eq!(run("fn main() -> i64 { return 20 - 5 - 3; }"), Ok(12));
         assert_eq!(
             run("fn main() -> i64 { return if true == 2 < 3 { 42 } else { 0 }; }"),
             Ok(42)
