@@ -27,14 +27,6 @@ struct Usage {
     task_entries: usize,
 }
 
-impl Usage {
-    fn total_slots(self) -> Result<usize, MachineError> {
-        self.frame_slots
-            .checked_add(self.temporary_slots)
-            .ok_or(MachineError::ArithmeticOverflow)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Cell {
     Empty,
@@ -69,6 +61,7 @@ enum MachineError {
     FrameSlotLimit { requested: usize, limit: usize },
     FrameStorageLimit { requested: usize, limit: usize },
     TemporaryLimit { requested: usize, limit: usize },
+    TemporaryScopeLimit { requested: usize, limit: usize },
     TaskLimit { requested: usize, limit: usize },
     TotalSlotLimit { requested: usize, limit: usize },
     ArithmeticOverflow,
@@ -306,7 +299,7 @@ impl Machine {
             .checked_add(1)
             .ok_or(MachineError::ArithmeticOverflow)?;
         if next_scope_count > self.limits.max_temporary_scopes {
-            return Err(MachineError::TemporaryLimit {
+            return Err(MachineError::TemporaryScopeLimit {
                 requested: next_scope_count,
                 limit: self.limits.max_temporary_scopes,
             });
@@ -479,6 +472,33 @@ fn temporary_scope_releases_on_error_and_panic() {
     assert_eq!(machine.temporary_scope_depth(), 0);
     assert_eq!(machine.usage().temporary_slots, 0);
     assert_eq!(machine.usage().temporary_scopes, 0);
+}
+
+#[test]
+fn nested_temporary_scope_depth_has_an_exact_limit() {
+    let mut machine = test_machine();
+    machine
+        .with_temporary(0, |machine, _| {
+            machine.with_temporary(0, |machine, _| {
+                machine.with_temporary(0, |machine, _| {
+                    machine.with_temporary(0, |machine, _| {
+                        assert_eq!(machine.temporary_scope_depth(), 4);
+                        assert_eq!(
+                            machine.with_temporary(0, |_machine, _| Ok(())),
+                            Err(MachineError::TemporaryScopeLimit {
+                                requested: 5,
+                                limit: 4,
+                            })
+                        );
+                        assert_eq!(machine.temporary_scope_depth(), 4);
+                        Ok(())
+                    })
+                })
+            })
+        })
+        .unwrap();
+    assert_eq!(machine.temporary_scope_depth(), 0);
+    assert_eq!(machine.usage(), Usage::default());
 }
 
 #[test]
