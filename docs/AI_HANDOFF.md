@@ -417,3 +417,15 @@ Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not
 Added negative coverage for logical AND/OR, nested function declarations, assignment/mutation, function values, and indirect calls. Duplicate function names/overloading remain rejected by DM3005.
 
 The conformance matrix now includes the explicitly excluded feature set. Issue #15 remains open for final end-to-end contract and v0.1 compatibility review.
+
+
+## 26. 2026-12-27 — verifier cross-function node budget test merged
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/37  
+**CI:** run #287 passed 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+
+- One 16,383-node balanced expression in a function verifies successfully.
+- Two individually valid function expressions exceed the shared compilation-unit budget and are rejected by the independent verifier.
+- Updated the conformance matrix to distinguish parser and verifier cross-function budget evidence.
+
+**Next:** final v0.1 compatibility and issue #15 closure review.
