@@ -964,8 +964,7 @@ mod tests {
             assert_eq!(parse(source).unwrap_err()[0].code, "DM2001");
         }
 
-        let function_value =
-            "fn helper() -> i64 { return 1; } fn main() -> i64 { return helper; }";
+        let function_value = "fn helper() -> i64 { return 1; } fn main() -> i64 { return helper; }";
         assert_eq!(compile(function_value).unwrap_err()[0].code, "DM3003");
     }
 
