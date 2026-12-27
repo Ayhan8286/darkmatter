@@ -213,12 +213,20 @@ impl Machine {
         value: Cell,
         fuel_cost: u64,
     ) -> Result<(), MachineError> {
+        if self
+            .frames
+            .get(frame_index)
+            .and_then(|frame| frame.locals.get(slot))
+            .is_none()
+        {
+            return Err(MachineError::InvalidLocal);
+        }
+        self.charge(fuel_cost)?;
         let local = self
             .frames
             .get_mut(frame_index)
             .and_then(|frame| frame.locals.get_mut(slot))
             .ok_or(MachineError::InvalidLocal)?;
-        self.charge(fuel_cost)?;
         *local = value;
         Ok(())
     }
@@ -543,6 +551,18 @@ fn fuel_is_preflighted_and_failed_mutations_are_atomic() {
             Ok(())
         })
         .unwrap();
+}
+
+#[test]
+fn invalid_mutation_targets_do_not_consume_fuel() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 1).unwrap();
+    let before = machine.fuel_remaining();
+    assert_eq!(
+        machine.write_local(0, 4, Cell::I64(5), 3),
+        Err(MachineError::InvalidLocal)
+    );
+    assert_eq!(machine.fuel_remaining(), before);
 }
 
 #[test]
