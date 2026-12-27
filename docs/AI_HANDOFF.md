@@ -380,3 +380,16 @@ Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not
 - The conformance matrix now marks every current typed-IR verifier invariant covered, including resource limits, expression depth/node budgets, call targets/arity/argument types, operator types, conditionals, slots, tables, names, and return types.
 
 **Next:** final end-to-end review of every row in `spec/V0.2_CONFORMANCE_MATRIX.md`, including preserving the v0.1 corpus and verifying no documented gaps remain. Issue #15 stays open until that review passes.
+
+
+## 23. 2026-12-27 — compilation-unit resource budget tests merged
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/34  
+**CI:** run #266 passed 136 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
+
+- Parser now has a regression test proving expression nodes are counted across multiple functions in one compilation unit.
+- Parser test proves parameters count toward the per-function local-binding limit.
+- Independent typed-IR verifier test proves the same parameter-inclusive local limit.
+- All three tests pass; no language/resource limit was changed.
+
+**Next:** final end-to-end review of every v0.2 normative rule and the frozen v0.1 compatibility contract. Issue #15 remains open.
