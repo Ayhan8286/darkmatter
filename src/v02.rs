@@ -851,6 +851,11 @@ mod tests {
             errors.iter().filter(|error| error.code == "DM9001").count(),
             1
         );
+        let suppression_span = errors[MAX_DIAGNOSTICS].span.unwrap();
+        assert_eq!(
+            &source[suppression_span.start..suppression_span.end],
+            ";"
+        );
     }
 
     #[test]
@@ -954,6 +959,9 @@ mod tests {
                 .all(|error| error.code == "DM1001")
         );
         assert_eq!(errors[MAX_DIAGNOSTICS].code, "DM9001");
+        let suppression_span = errors[MAX_DIAGNOSTICS].span.unwrap();
+        assert_eq!(&source[suppression_span.start..suppression_span.end], "@");
+        assert_eq!(suppression_span.start, MAX_DIAGNOSTICS);
     }
 
     #[test]
@@ -979,13 +987,27 @@ mod tests {
     }
 
     #[test]
-    fn enforces_expression_node_limit() {
-        let expression = (0..MAX_EXPRESSION_NODES)
-            .map(|_| "1")
-            .collect::<Vec<_>>()
-            .join(" + ");
+    fn enforces_expression_node_limit_with_a_balanced_tree_and_reports_its_span() {
+        fn balanced_sum(leaves: usize) -> String {
+            if leaves == 1 {
+                return "1".to_owned();
+            }
+            let left_leaves = leaves / 2;
+            format!(
+                "({} + {})",
+                balanced_sum(left_leaves),
+                balanced_sum(leaves - left_leaves)
+            )
+        }
+
+        let leaves = (MAX_EXPRESSION_NODES + 2) / 2;
+        let expression = balanced_sum(leaves);
         let source = format!("fn main() -> i64 {{ return {expression}; }}");
-        assert_eq!(parse(&source).unwrap_err()[0].code, "DM1005");
+        let errors = parse(&source).unwrap_err();
+        assert_eq!(errors[0].code, "DM1005");
+        let span = errors[0].span.unwrap();
+        assert_eq!(span.end - span.start, 1);
+        assert!(matches!(&source[span.start..span.end], "1" | "+"));
     }
 
     #[test]
@@ -1857,6 +1879,11 @@ mod semantic_tests {
         assert_eq!(
             errors.iter().filter(|error| error.code == "DM9001").count(),
             1
+        );
+        let suppression_span = errors[MAX_DIAGNOSTICS].span.unwrap();
+        assert_eq!(
+            &source[suppression_span.start..suppression_span.end],
+            "missing_64"
         );
     }
 
