@@ -6,7 +6,7 @@
 **Default branch:** `main`  
 **Project name:** Darkmatter  
 **Product definition:** An AI-native universal software ecosystem.  
-**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#26 are merged; PR #26 adds bounded parser recovery and semantic diagnostic accumulation, with CI run #214 green. Issue #15 remains open for the remaining exact diagnostic matrix and malformed-IR conformance audit.  
+**Current stage:** DM-LANG-0.1 and v0.2 specifications are frozen. The v0.2 compiler/interpreter is implemented. PRs #16–#27 are merged; PR #26 adds bounded parser/semantic diagnostic accumulation (CI #214), and PR #27 adds malformed typed-IR verifier tests (CI #221). Issue #15 remains open for the exact diagnostic matrix and remaining verifier audit.  
 **Context version:** 1.0  
 **Last reviewed:** 2026-12-27
 
@@ -270,3 +270,13 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - PR #25's tests were incorporated into PR #26; PR #25 is closed as superseded.
 - Issue #15 remains open. Continue with the full diagnostic code/phase/span matrix, adversarial malformed typed-IR verifier invariants, and all remaining gaps in `spec/V0.2_CONFORMANCE_MATRIX.md`.
 - Preserve v0.1/v0.2 frozen semantics and ADR 0003. Do not begin native code generation until issue #15's exit criteria are met.
+
+
+## 10J. Malformed typed-IR verifier invariants covered (2026-12-27)
+
+- PR #27: https://github.com/Ayhan8286/darkmatter/pull/27 — merged.
+- CI run #221 passed formatting, Clippy, the full Rust test suite, and CLI smoke checks on Rust 1.101.0.
+- Independent verifier tests reject invalid entry indices/signatures, duplicate function identity, malformed call arity, corrupted parameter/local slots, and duplicate parameter/local names.
+- Updated `spec/V0.2_CONFORMANCE_MATRIX.md` with the new evidence.
+- Issue #15 remains open. Next priority: complete the exact diagnostic code/phase/primary-span matrix and inspect all remaining verifier branches for missing adversarial tests.
+- Preserve frozen language specifications and ADR 0003; no native backend or deferred language features yet.
