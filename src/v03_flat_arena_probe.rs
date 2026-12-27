@@ -141,7 +141,9 @@ impl Machine {
             });
         }
 
-        self.frames.try_reserve(1).map_err(|_| Error::AllocationFailed)?;
+        self.frames
+            .try_reserve(1)
+            .map_err(|_| Error::AllocationFailed)?;
         self.arena
             .try_reserve_exact(local_slots)
             .map_err(|_| Error::AllocationFailed)?;
@@ -270,10 +272,7 @@ impl Machine {
             .temporary_scopes
             .get(range.scope_index)
             .ok_or(Error::InvalidTemporary)?;
-        if scope.base != range.base
-            || scope.slots != range.slots
-            || index >= range.slots
-        {
+        if scope.base != range.base || scope.slots != range.slots || index >= range.slots {
             return Err(Error::InvalidTemporary);
         }
         let absolute = range.base + index;
@@ -300,7 +299,9 @@ impl Machine {
         if self.tasks.len() >= self.limits.max_tasks {
             return Err(Error::TaskLimit);
         }
-        self.tasks.try_reserve(1).map_err(|_| Error::AllocationFailed)?;
+        self.tasks
+            .try_reserve(1)
+            .map_err(|_| Error::AllocationFailed)?;
         self.tasks.push(task);
         Ok(())
     }
@@ -322,8 +323,7 @@ impl Machine {
                 .checked_mul(element_size)
                 .ok_or(Error::ArithmeticOverflow)
         }
-        let arena_capacity_bytes =
-            bytes(self.arena.capacity(), std::mem::size_of::<Cell>())?;
+        let arena_capacity_bytes = bytes(self.arena.capacity(), std::mem::size_of::<Cell>())?;
         let frame_metadata_capacity_bytes =
             bytes(self.frames.capacity(), std::mem::size_of::<Frame>())?;
         let scope_metadata_capacity_bytes = bytes(
