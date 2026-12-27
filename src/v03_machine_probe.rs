@@ -556,7 +556,9 @@ fn nested_temporary_scope_depth_has_an_exact_limit() {
 #[test]
 fn frame_and_temporary_storage_share_one_atomic_total_budget() {
     let mut machine = test_machine();
-    machine.push_frame(1, 24).unwrap();
+    machine.push_frame(1, 8).unwrap();
+    machine.push_frame(2, 8).unwrap();
+    machine.push_frame(3, 8).unwrap();
     let before = machine.usage();
 
     let result = machine.with_temporary(7, |_machine, _range| Ok(()));
