@@ -21,6 +21,18 @@ fn push_lex_diagnostic(diagnostics: &mut Vec<Diagnostic>, item: Diagnostic) {
     }
 }
 
+fn push_parser_diagnostic(diagnostics: &mut Vec<Diagnostic>, item: Diagnostic) {
+    if diagnostics.len() < MAX_DIAGNOSTICS {
+        diagnostics.push(item);
+    } else if diagnostics.len() == MAX_DIAGNOSTICS {
+        diagnostics.push(diagnostic(
+            "DM9001",
+            "diagnostic limit reached; further errors suppressed",
+            item.span.unwrap_or(Span { start: 0, end: 0 }),
+        ));
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Type {
     I64,
@@ -436,21 +448,65 @@ impl Parser {
         }
     }
 
-    fn parse_program(&mut self) -> Result<Program, Diagnostic> {
+    fn synchronize_to_function(&mut self) {
+        while !matches!(self.current().kind, TokenKind::Fn | TokenKind::Eof) {
+            self.advance();
+        }
+    }
+
+    fn parse_program(&mut self) -> Result<Program, Vec<Diagnostic>> {
         let mut functions = Vec::new();
+        let mut diagnostics = Vec::new();
+
         while matches!(self.current().kind, TokenKind::Fn) {
             if functions.len() >= MAX_FUNCTIONS {
-                return Err(self.limit_error(format!(
-                    "function declaration limit ({MAX_FUNCTIONS}) exceeded"
-                )));
+                push_parser_diagnostic(
+                    &mut diagnostics,
+                    self.limit_error(format!(
+                        "function declaration limit ({MAX_FUNCTIONS}) exceeded"
+                    )),
+                );
+                break;
             }
-            functions.push(self.parse_function()?);
+
+            match self.parse_function() {
+                Ok(function) => functions.push(function),
+                Err(error) => {
+                    push_parser_diagnostic(&mut diagnostics, error);
+                    if diagnostics.len() > MAX_DIAGNOSTICS {
+                        break;
+                    }
+                    self.synchronize_to_function();
+                }
+            }
+
+            if diagnostics.len() > MAX_DIAGNOSTICS {
+                break;
+            }
         }
-        if functions.is_empty() {
-            return Err(self.error("a v0.2 source file must contain at least one function"));
+
+        if diagnostics.len() <= MAX_DIAGNOSTICS
+            && !matches!(self.current().kind, TokenKind::Eof)
+            && !matches!(self.current().kind, TokenKind::Fn)
+        {
+            push_parser_diagnostic(
+                &mut diagnostics,
+                self.error("expected a function declaration or end of file"),
+            );
         }
-        self.expect(TokenKind::Eof, "end of file")?;
-        Ok(Program { functions })
+
+        if functions.is_empty() && diagnostics.is_empty() {
+            push_parser_diagnostic(
+                &mut diagnostics,
+                self.error("a v0.2 source file must contain at least one function"),
+            );
+        }
+
+        if diagnostics.is_empty() {
+            Ok(Program { functions })
+        } else {
+            Err(diagnostics)
+        }
     }
 
     fn parse_function(&mut self) -> Result<Function, Diagnostic> {
@@ -758,12 +814,44 @@ impl Parser {
 pub fn parse(source: &str) -> Result<Program, Vec<Diagnostic>> {
     let tokens = lex(source)?;
     let mut parser = Parser::new(tokens);
-    parser.parse_program().map_err(|error| vec![error])
+    parser.parse_program()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parser_recovers_at_function_boundaries_and_reports_multiple_errors() {
+        let source = concat!(
+            "fn broken_one() -> i64 { return ; } ",
+            "fn broken_two(value: i64) -> i64 { return value + ; } ",
+            "fn main() -> i64 { return 42; }"
+        );
+        let errors = parse(source).expect_err("both malformed functions must be reported");
+        assert_eq!(errors.len(), 2);
+        assert!(errors.iter().all(|error| error.code == "DM2001"));
+        assert!(errors[0].span.unwrap().start < errors[1].span.unwrap().start);
+    }
+
+    #[test]
+    fn parser_caps_recovered_diagnostics_and_emits_one_suppression_notice() {
+        let mut source = String::new();
+        for index in 0..(MAX_DIAGNOSTICS + 10) {
+            source.push_str(&format!(
+                "fn broken_{index}() -> i64 {{ return ; }} "
+            ));
+        }
+        source.push_str("fn main() -> i64 { return 0; }");
+
+        let errors = parse(&source).expect_err("malformed functions must be rejected");
+        assert_eq!(errors.len(), MAX_DIAGNOSTICS + 1);
+        assert_eq!(errors[MAX_DIAGNOSTICS].code, "DM9001");
+        assert_eq!(
+            errors.iter().filter(|error| error.code == "DM9001").count(),
+            1
+        );
+    }
 
     #[test]
     fn parses_multiple_functions_and_typed_parameters() {
