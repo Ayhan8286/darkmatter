@@ -1995,11 +1995,7 @@ mod semantic_tests {
     #[test]
     fn reports_semantic_diagnostic_primary_spans_for_each_category() {
         let cases = [
-            (
-                "fn helper() -> i64 { return 0; }",
-                "DM3001",
-                "",
-            ),
+            ("fn helper() -> i64 { return 0; }", "DM3001", ""),
             (
                 "fn main(value: i64) -> i64 { return value; }",
                 "DM3001",
@@ -2010,20 +2006,16 @@ mod semantic_tests {
                 "DM3002",
                 "value",
             ),
-            (
-                "fn main() -> i64 { return missing; }",
-                "DM3003",
-                "missing",
-            ),
+            ("fn main() -> i64 { return missing; }", "DM3003", "missing"),
             (
                 "fn main() -> i64 { return 0; } fn main() -> i64 { return 1; }",
                 "DM3005",
                 "main",
             ),
             (
-                "fn helper(x: i64, x: i64) -> i64 { return x; } fn main() -> i64 { return 0; }",
+                "fn helper(dup: i64, dup: i64) -> i64 { return 0; } fn main() -> i64 { return 0; }",
                 "DM3006",
-                "x",
+                "dup",
             ),
             (
                 "fn main() -> i64 { return missing(); }",
@@ -2035,11 +2027,7 @@ mod semantic_tests {
                 "DM3008",
                 "helper",
             ),
-            (
-                "fn main() -> i64 { return true + 1; }",
-                "DM3009",
-                "true",
-            ),
+            ("fn main() -> i64 { return true + 1; }", "DM3009", "true"),
         ];
 
         for (source, expected_code, expected_token) in cases {
@@ -2861,10 +2849,7 @@ mod interpreter_tests {
             let program = compile(source).unwrap();
             let error = interpret(&program).expect_err("runtime operation must fail");
             assert_eq!(error.code, expected_code);
-            assert_eq!(
-                &source[error.span.start..error.span.end],
-                expected_operator
-            );
+            assert_eq!(&source[error.span.start..error.span.end], expected_operator);
         }
     }
 
@@ -2876,10 +2861,7 @@ mod interpreter_tests {
 
         let error = interpret(&program).expect_err("tampered typed IR must be rejected");
         assert_eq!(error.code, "DM5001");
-        assert_eq!(
-            &source[error.span.start..error.span.end],
-            "42"
-        );
+        assert_eq!(&source[error.span.start..error.span.end], "42");
     }
 
     #[test]
