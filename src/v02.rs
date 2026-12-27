@@ -21,7 +21,7 @@ fn push_lex_diagnostic(diagnostics: &mut Vec<Diagnostic>, item: Diagnostic) {
     }
 }
 
-fn push_parser_diagnostic(diagnostics: &mut Vec<Diagnostic>, item: Diagnostic) {
+fn push_v02_diagnostic(diagnostics: &mut Vec<Diagnostic>, item: Diagnostic) {
     if diagnostics.len() < MAX_DIAGNOSTICS {
         diagnostics.push(item);
     } else if diagnostics.len() == MAX_DIAGNOSTICS {
@@ -460,7 +460,7 @@ impl Parser {
 
         while matches!(self.current().kind, TokenKind::Fn) {
             if functions.len() >= MAX_FUNCTIONS {
-                push_parser_diagnostic(
+                push_v02_diagnostic(
                     &mut diagnostics,
                     self.limit_error(format!(
                         "function declaration limit ({MAX_FUNCTIONS}) exceeded"
@@ -472,7 +472,7 @@ impl Parser {
             match self.parse_function() {
                 Ok(function) => functions.push(function),
                 Err(error) => {
-                    push_parser_diagnostic(&mut diagnostics, error);
+                    push_v02_diagnostic(&mut diagnostics, error);
                     if diagnostics.len() > MAX_DIAGNOSTICS {
                         break;
                     }
@@ -489,14 +489,14 @@ impl Parser {
             && !matches!(self.current().kind, TokenKind::Eof)
             && !matches!(self.current().kind, TokenKind::Fn)
         {
-            push_parser_diagnostic(
+            push_v02_diagnostic(
                 &mut diagnostics,
                 self.error("expected a function declaration or end of file"),
             );
         }
 
         if functions.is_empty() && diagnostics.is_empty() {
-            push_parser_diagnostic(
+            push_v02_diagnostic(
                 &mut diagnostics,
                 self.error("a v0.2 source file must contain at least one function"),
             );
@@ -1330,132 +1330,173 @@ fn resolve_typed_expression(
     })
 }
 
-fn type_check(program: &Program) -> Result<TypedProgram, Diagnostic> {
+fn type_check(program: &Program) -> Result<TypedProgram, Vec<Diagnostic>> {
+    let mut diagnostics = Vec::new();
     let mut function_names = std::collections::HashMap::new();
+    let mut duplicate_functions = std::collections::HashSet::new();
     let mut signatures = Vec::with_capacity(program.functions.len());
 
     for (index, function) in program.functions.iter().enumerate() {
         if function_names.contains_key(&function.name) {
-            return Err(semantic_error(
-                "DM3005",
-                format!("duplicate function name '{}'", function.name),
-                function.name_span,
-            ));
+            duplicate_functions.insert(index);
+            push_v02_diagnostic(
+                &mut diagnostics,
+                semantic_error(
+                    "DM3005",
+                    format!("duplicate function name '{}'", function.name),
+                    function.name_span,
+                ),
+            );
+        } else {
+            function_names.insert(function.name.clone(), index);
         }
-        function_names.insert(function.name.clone(), index);
         signatures.push(FunctionSignature {
             parameter_types: function.parameters.iter().map(|p| p.ty).collect(),
             return_type: function.return_type,
         });
     }
 
-    let entry_function = function_names.get("main").copied().ok_or_else(|| {
-        let end = program.functions.last().map_or(0, |f| f.span.end);
-        semantic_error(
-            "DM3001",
-            "program must define exactly one 'fn main() -> i64' entry function",
-            Span { start: end, end },
-        )
-    })?;
-    let main = &program.functions[entry_function];
-    if !main.parameters.is_empty() || main.return_type != Type::I64 {
-        return Err(semantic_error(
-            "DM3001",
-            "entry function must have the exact signature 'fn main() -> i64'",
-            main.name_span,
-        ));
+    let entry_function = function_names.get("main").copied();
+    match entry_function {
+        None => {
+            let end = program.functions.last().map_or(0, |f| f.span.end);
+            push_v02_diagnostic(
+                &mut diagnostics,
+                semantic_error(
+                    "DM3001",
+                    "program must define exactly one 'fn main() -> i64' entry function",
+                    Span { start: end, end },
+                ),
+            );
+        }
+        Some(index) => {
+            let main = &program.functions[index];
+            if !main.parameters.is_empty() || main.return_type != Type::I64 {
+                push_v02_diagnostic(
+                    &mut diagnostics,
+                    semantic_error(
+                        "DM3001",
+                        "entry function must have the exact signature 'fn main() -> i64'",
+                        main.name_span,
+                    ),
+                );
+            }
+        }
     }
 
     let mut typed_functions = Vec::with_capacity(program.functions.len());
-    for function in &program.functions {
-        let mut names = std::collections::HashMap::new();
-        let mut parameter_names = std::collections::HashSet::new();
-        let mut parameters = Vec::with_capacity(function.parameters.len());
-        let mut local_types =
-            Vec::with_capacity(function.parameters.len() + function.body.bindings.len());
+    for (function_index, function) in program.functions.iter().enumerate() {
+        if duplicate_functions.contains(&function_index) {
+            continue;
+        }
+        if diagnostics.len() > MAX_DIAGNOSTICS {
+            break;
+        }
 
-        for (slot, parameter) in function.parameters.iter().enumerate() {
-            if !parameter_names.insert(parameter.name.clone()) {
-                return Err(semantic_error(
-                    "DM3006",
-                    format!("duplicate parameter name '{}'", parameter.name),
-                    parameter.name_span,
+        let result = (|| -> Result<TypedFunction, Diagnostic> {
+            let mut names = std::collections::HashMap::new();
+            let mut parameter_names = std::collections::HashSet::new();
+            let mut parameters = Vec::with_capacity(function.parameters.len());
+            let mut local_types =
+                Vec::with_capacity(function.parameters.len() + function.body.bindings.len());
+
+            for (slot, parameter) in function.parameters.iter().enumerate() {
+                if !parameter_names.insert(parameter.name.clone()) {
+                    return Err(semantic_error(
+                        "DM3006",
+                        format!("duplicate parameter name '{}'", parameter.name),
+                        parameter.name_span,
+                    ));
+                }
+                names.insert(parameter.name.clone(), (slot, parameter.ty));
+                local_types.push(parameter.ty);
+                parameters.push(TypedParameter {
+                    name: parameter.name.clone(),
+                    slot,
+                    ty: parameter.ty,
+                    span: parameter.name_span,
+                });
+            }
+
+            let mut bindings = Vec::with_capacity(function.body.bindings.len());
+            for binding in &function.body.bindings {
+                let value = resolve_typed_expression(
+                    &binding.value,
+                    &names,
+                    &function_names,
+                    &signatures,
+                )?;
+                if names.contains_key(&binding.name) {
+                    let code = if parameter_names.contains(&binding.name) {
+                        "DM3006"
+                    } else {
+                        "DM3002"
+                    };
+                    return Err(semantic_error(
+                        code,
+                        format!("duplicate local binding '{}'", binding.name),
+                        binding.name_span,
+                    ));
+                }
+                let slot = local_types.len();
+                local_types.push(value.ty);
+                names.insert(binding.name.clone(), (slot, value.ty));
+                bindings.push(TypedBinding {
+                    name: binding.name.clone(),
+                    slot,
+                    ty: value.ty,
+                    value,
+                    span: binding.span,
+                });
+            }
+
+            let return_value = resolve_typed_expression(
+                &function.body.return_value,
+                &names,
+                &function_names,
+                &signatures,
+            )?;
+            if return_value.ty != function.return_type {
+                return Err(mismatch(
+                    function.return_type,
+                    return_value.ty,
+                    return_value.span,
+                    "function return",
                 ));
             }
-            names.insert(parameter.name.clone(), (slot, parameter.ty));
-            local_types.push(parameter.ty);
-            parameters.push(TypedParameter {
-                name: parameter.name.clone(),
-                slot,
-                ty: parameter.ty,
-                span: parameter.name_span,
-            });
-        }
 
-        let mut bindings = Vec::with_capacity(function.body.bindings.len());
-        for binding in &function.body.bindings {
-            let value =
-                resolve_typed_expression(&binding.value, &names, &function_names, &signatures)?;
-            if names.contains_key(&binding.name) {
-                let code = if parameter_names.contains(&binding.name) {
-                    "DM3006"
-                } else {
-                    "DM3002"
-                };
-                return Err(semantic_error(
-                    code,
-                    format!("duplicate local binding '{}'", binding.name),
-                    binding.name_span,
-                ));
-            }
-            let slot = local_types.len();
-            local_types.push(value.ty);
-            names.insert(binding.name.clone(), (slot, value.ty));
-            bindings.push(TypedBinding {
-                name: binding.name.clone(),
-                slot,
-                ty: value.ty,
-                value,
-                span: binding.span,
-            });
-        }
+            Ok(TypedFunction {
+                name: function.name.clone(),
+                parameters,
+                return_type: function.return_type,
+                bindings,
+                local_types,
+                return_value,
+                span: function.span,
+            })
+        })();
 
-        let return_value = resolve_typed_expression(
-            &function.body.return_value,
-            &names,
-            &function_names,
-            &signatures,
-        )?;
-        if return_value.ty != function.return_type {
-            return Err(mismatch(
-                function.return_type,
-                return_value.ty,
-                return_value.span,
-                "function return",
-            ));
+        match result {
+            Ok(function) => typed_functions.push(function),
+            Err(error) => push_v02_diagnostic(&mut diagnostics, error),
         }
-
-        typed_functions.push(TypedFunction {
-            name: function.name.clone(),
-            parameters,
-            return_type: function.return_type,
-            bindings,
-            local_types,
-            return_value,
-            span: function.span,
-        });
     }
 
+    if !diagnostics.is_empty() {
+        return Err(diagnostics);
+    }
+
+    let entry_function = entry_function.expect("missing main is reported above");
     let typed = TypedProgram {
         functions: typed_functions,
         entry_function,
     };
     verify_typed(&typed).map_err(|message| {
-        semantic_error(
+        vec![semantic_error(
             "DM5001",
             format!("internal v0.2 typed IR verification failed: {message}"),
             program.functions[entry_function].span,
-        )
+        )]
     })?;
     Ok(typed)
 }
@@ -1464,7 +1505,7 @@ fn type_check(program: &Program) -> Result<TypedProgram, Diagnostic> {
 /// The returned program has passed the independent typed-IR verifier.
 pub fn compile(source: &str) -> Result<TypedProgram, Vec<Diagnostic>> {
     let syntax = parse(source)?;
-    type_check(&syntax).map_err(|error| vec![error])
+    type_check(&syntax)
 }
 
 pub fn verify_typed(program: &TypedProgram) -> Result<(), String> {
@@ -1760,6 +1801,37 @@ mod semantic_tests {
 
     fn run_compile(source: &str) -> Result<TypedProgram, String> {
         compile(source).map_err(|errors| errors[0].code.to_owned())
+    }
+
+    #[test]
+    fn accumulates_semantic_errors_across_independent_functions() {
+        let source = concat!(
+            "fn helper() -> i64 { return missing_helper; } ",
+            "fn main() -> i64 { return missing_main; }"
+        );
+        let errors = compile(source).expect_err("both functions contain unresolved names");
+        assert_eq!(errors.len(), 2);
+        assert!(errors.iter().all(|error| error.code == "DM3003"));
+        assert!(errors[0].span.unwrap().start < errors[1].span.unwrap().start);
+    }
+
+    #[test]
+    fn semantic_diagnostics_obey_the_global_limit_and_suppression_notice() {
+        let mut source = String::new();
+        for index in 0..(MAX_DIAGNOSTICS + 10) {
+            source.push_str(&format!(
+                "fn helper_{index}() -> i64 {{ return missing_{index}; }} "
+            ));
+        }
+        source.push_str("fn main() -> i64 { return missing_main; }");
+
+        let errors = compile(&source).expect_err("unresolved names must be reported");
+        assert_eq!(errors.len(), MAX_DIAGNOSTICS + 1);
+        assert_eq!(errors[MAX_DIAGNOSTICS].code, "DM9001");
+        assert_eq!(
+            errors.iter().filter(|error| error.code == "DM9001").count(),
+            1
+        );
     }
 
     #[test]
