@@ -329,3 +329,19 @@ New adversarial typed-IR mutations are independently rejected for:
 The conformance matrix has been updated. These additions are tests only; no language or runtime semantics changed.
 
 **Next:** finish the exact normative diagnostic code/phase/primary-span matrix, then inspect every remaining verifier branch for missing independent adversarial coverage. Issue #15 remains open.
+
+
+## 19. 2026-12-27 — diagnostic code and primary-span tests merged
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/28  
+**CI:** run #231 passed 126 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks on Rust 1.101.0.
+
+Coverage added:
+- Exact semantic primary spans for DM3001, DM3002, DM3003, DM3005–DM3009.
+- Runtime operator spans for DM4001–DM4003; DM4004 call-site span remains covered.
+- DM5001 refusal-of-unverified-IR span.
+- DM1005 function/parameter/local/expression-node resource-limit spans.
+- DM9001 suppression spans for lexical, parser, and semantic diagnostics.
+- Expression-node-limit test now uses a balanced expression tree to test the node budget independently of the nesting limit.
+
+Remaining exact-span gaps: DM1002, DM1003, DM1004. DM3004 is reserved and is not emitted by v0.2. Issue #15 remains open.
