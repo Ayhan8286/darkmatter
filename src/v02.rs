@@ -952,7 +952,11 @@ mod tests {
         let cases = [
             ("fn () -> i64 { return 0; }", "DM2001", "("),
             ("fn main( -> i64 { return 0; }", "DM2001", "->"),
-            ("fn main(value i64) -> i64 { return value; }", "DM2001", "i64"),
+            (
+                "fn main(value i64) -> i64 { return value; }",
+                "DM2001",
+                "i64",
+            ),
             ("fn main(value: f64) -> i64 { return 0; }", "DM2001", "f64"),
             ("fn main() i64 { return 0; }", "DM2001", "i64"),
             ("fn main() -> i64 { return 0 }", "DM2001", "}"),
@@ -972,7 +976,6 @@ mod tests {
             );
         }
     }
-
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
