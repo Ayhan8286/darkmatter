@@ -232,10 +232,11 @@ fn allocates_with_exact_value_and_total_storage_limits() {
 #[test]
 fn allocation_failure_does_not_change_live_storage() {
     let mut arena = test_arena();
-    arena.allocate(30).unwrap();
+    arena.allocate(16).unwrap();
+    arena.allocate(16).unwrap();
     let before = arena.live_slots();
     assert!(matches!(
-        arena.allocate(3),
+        arena.allocate(1),
         Err(ArenaError::StorageLimit { .. })
     ));
     assert_eq!(arena.live_slots(), before);
