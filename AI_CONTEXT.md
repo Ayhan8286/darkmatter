@@ -313,7 +313,7 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Tests cover mixed-precedence rejection, valid operator orderings, parenthesized grouping, arithmetic left associativity, and runtime comparison precedence.
 - Conformance matrix now marks total typed-IR node-limit verifier testing covered.
 - Conditional conditions are evaluated once by the interpreter's explicit task stack. No direct behavioural test is possible because v0.2 expressions are pure and side-effect-free; this is documented in the matrix.
-- PR #32 and PR #33 complete the current malformed typed-IR verifier mutation suite (CI #256 and #259). Issue #15 remains open for final end-to-end conformance review and v0.1 compatibility verification.
+- PR #32 and PR #33 complete the current malformed typed-IR verifier mutation suite (CI #256 and #259). PR #34 verifies compilation-unit-wide AST-node budgets and parameter-inclusive local limits in parser and verifier (CI #266). Issue #15 remains open for final end-to-end conformance review and v0.1 compatibility verification.
 
 
 ## 10N. Current typed-IR verifier invariant suite covered (2026-12-27)
@@ -323,3 +323,13 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Added adversarial verifier mutations for empty programs, malformed local type-table shape, unary/binary/comparison operand tags, local initializer type/table mismatch, and direct non-entry function return type mismatch.
 - Conformance matrix now marks all current typed-IR verifier invariants covered. Any future verifier branch must have a corresponding malformed-IR regression test.
 - Issue #15 remains open for final end-to-end matrix review, v0.1 corpus preservation, and any remaining language/runtime edge cases.
+
+
+## 10O. Compilation-unit resource budget coverage expanded (2026-12-27)
+
+- PR #34: https://github.com/Ayhan8286/darkmatter/pull/34 — merged.
+- CI run #266 passed 136 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- Added parser coverage proving the AST expression-node budget is shared across functions: two individually valid expressions exceed the limit only when combined.
+- Added parser and independent verifier coverage proving parameters count toward the per-function local-binding limit.
+- No language or resource limit changed.
+- Issue #15 remains open for final end-to-end review of the v0.2 contract and v0.1 compatibility.
