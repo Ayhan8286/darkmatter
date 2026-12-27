@@ -952,10 +952,7 @@ mod tests {
         let integer_error = parse(&source).unwrap_err();
         assert_eq!(integer_error[0].code, "DM1002");
         let integer_span = integer_error[0].span.unwrap();
-        assert_eq!(
-            &source[integer_span.start..integer_span.end],
-            literal
-        );
+        assert_eq!(&source[integer_span.start..integer_span.end], literal);
 
         let oversized_source = " ".repeat(MAX_SOURCE_BYTES + 1);
         let source_error = parse(&oversized_source).unwrap_err();
@@ -972,11 +969,7 @@ mod tests {
         let token_error = parse(&token_source).unwrap_err();
         assert_eq!(token_error[0].code, "DM1004");
         let token_span = token_error[0].span.unwrap();
-        let excess_token_start = token_source
-            .match_indices('1')
-            .nth(MAX_TOKENS)
-            .unwrap()
-            .0;
+        let excess_token_start = token_source.match_indices('1').nth(MAX_TOKENS).unwrap().0;
         assert_eq!(token_span.start, excess_token_start);
         assert_eq!(token_span.end, token_source.len());
     }
