@@ -5,7 +5,7 @@
 //! scoped temporary storage, and preflight fuel/mutation behavior.
 
 use std::cell::RefCell;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,11 +118,7 @@ impl Machine {
     }
 
     fn temporary_len(&self) -> usize {
-        self.temporary_regions
-            .borrow()
-            .iter()
-            .map(Vec::len)
-            .sum()
+        self.temporary_regions.borrow().iter().map(Vec::len).sum()
     }
 
     fn temporary_scope_depth(&self) -> usize {
@@ -142,30 +138,23 @@ impl Machine {
 
         let frame_metadata_bytes =
             capacity_bytes(self.frames.capacity(), std::mem::size_of::<Frame>())?;
-        let frame_local_capacity_bytes = self.frames.iter().try_fold(
-            0_usize,
-            |total, frame| {
-                let bytes =
-                    capacity_bytes(frame.locals.capacity(), std::mem::size_of::<Cell>())?;
-                total
-                    .checked_add(bytes)
-                    .ok_or(MachineError::ArithmeticOverflow)
-            },
-        )?;
+        let frame_local_capacity_bytes = self.frames.iter().try_fold(0_usize, |total, frame| {
+            let bytes = capacity_bytes(frame.locals.capacity(), std::mem::size_of::<Cell>())?;
+            total
+                .checked_add(bytes)
+                .ok_or(MachineError::ArithmeticOverflow)
+        })?;
         let task_capacity_bytes =
             capacity_bytes(self.tasks.capacity(), std::mem::size_of::<Task>())?;
         let regions = self.temporary_regions.borrow();
         let temporary_region_metadata_bytes =
             capacity_bytes(regions.capacity(), std::mem::size_of::<Vec<Cell>>())?;
-        let temporary_cell_capacity_bytes = regions.iter().try_fold(
-            0_usize,
-            |total, cells| {
-                let bytes = capacity_bytes(cells.capacity(), std::mem::size_of::<Cell>())?;
-                total
-                    .checked_add(bytes)
-                    .ok_or(MachineError::ArithmeticOverflow)
-            },
-        )?;
+        let temporary_cell_capacity_bytes = regions.iter().try_fold(0_usize, |total, cells| {
+            let bytes = capacity_bytes(cells.capacity(), std::mem::size_of::<Cell>())?;
+            total
+                .checked_add(bytes)
+                .ok_or(MachineError::ArithmeticOverflow)
+        })?;
 
         let total_vector_payload_capacity_bytes = [
             frame_metadata_bytes,
@@ -248,10 +237,7 @@ impl Machine {
     }
 
     fn pop_frame(&mut self) -> Result<Frame, MachineError> {
-        let frame = self
-            .frames
-            .pop()
-            .ok_or(MachineError::EmptyFrameStack)?;
+        let frame = self.frames.pop().ok_or(MachineError::EmptyFrameStack)?;
         let mut usage = self.usage.borrow_mut();
         usage.frame_slots = usage
             .frame_slots
@@ -495,9 +481,7 @@ fn nested_temporary_scopes_release_in_lifo_order() {
 
     machine
         .with_temporary(4, |machine, outer| {
-            machine
-                .write_temporary(outer, 0, Cell::I64(17), 1)
-                .unwrap();
+            machine.write_temporary(outer, 0, Cell::I64(17), 1).unwrap();
             machine.with_temporary(3, |machine, inner| {
                 assert_eq!(machine.temporary_len(), 7);
                 assert_eq!(machine.temporary_scope_depth(), 2);
@@ -647,9 +631,7 @@ fn frame_and_task_limit_failures_do_not_change_state() {
 fn fuel_is_preflighted_and_failed_mutations_are_atomic() {
     let mut machine = test_machine();
     machine.push_frame(1, 1).unwrap();
-    machine
-        .write_local(0, 0, Cell::I64(10), 3)
-        .unwrap();
+    machine.write_local(0, 0, Cell::I64(10), 3).unwrap();
     let fuel_before = machine.fuel_remaining();
 
     assert_eq!(
@@ -695,9 +677,7 @@ fn successful_fuel_charge_precedes_a_single_mutation() {
     let mut machine = test_machine();
     machine.push_frame(1, 1).unwrap();
     let before = machine.fuel_remaining();
-    machine
-        .write_local(0, 0, Cell::I64(42), 7)
-        .unwrap();
+    machine.write_local(0, 0, Cell::I64(42), 7).unwrap();
     assert_eq!(machine.read_local(0, 0), Ok(Cell::I64(42)));
     assert_eq!(machine.fuel_remaining(), before - 7);
 }
@@ -733,12 +713,11 @@ fn vector_footprint_measures_owned_capacity_and_temporary_buffers_are_freed() {
     machine
         .with_temporary(5, |machine, _range| {
             let during = machine.vector_payload_footprint()?;
+            assert!(during.temporary_cell_capacity_bytes >= 5 * std::mem::size_of::<Cell>());
             assert!(
-                during.temporary_cell_capacity_bytes
-                    >= 5 * std::mem::size_of::<Cell>()
+                during.total_vector_payload_capacity_bytes
+                    >= before.total_vector_payload_capacity_bytes
             );
-            assert!(during.total_vector_payload_capacity_bytes
-                >= before.total_vector_payload_capacity_bytes);
             Ok(())
         })
         .unwrap();
@@ -746,9 +725,10 @@ fn vector_footprint_measures_owned_capacity_and_temporary_buffers_are_freed() {
     let after = machine.vector_payload_footprint().unwrap();
     assert_eq!(after.temporary_cell_capacity_bytes, 0);
     assert!(after.temporary_region_metadata_bytes >= before.temporary_region_metadata_bytes);
-    assert!(after.total_vector_payload_capacity_bytes
-        <= before.total_vector_payload_capacity_bytes
-            + after.temporary_region_metadata_bytes);
+    assert!(
+        after.total_vector_payload_capacity_bytes
+            <= before.total_vector_payload_capacity_bytes + after.temporary_region_metadata_bytes
+    );
 }
 
 #[test]
