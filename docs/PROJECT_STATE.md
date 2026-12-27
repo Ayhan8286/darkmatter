@@ -75,7 +75,7 @@ Do not silently change either frozen version or conflate v0.1 and v0.2 resource 
 
 Issue #15 is closed. The complete normative v0.2 conformance matrix has no remaining Gap or Partially covered rows. Emitted diagnostic code/phase/primary-span families, resource limits, parser/verifier boundaries, evaluation order, runtime semantics, and v0.1 compatibility are covered.
 
-Latest completed main-branch CI: [run #292](https://github.com/Ayhan8286/darkmatter/actions/runs/52159449498) passed:
+Latest completed main-branch CI: run #292 passed:
 - 140 library tests.
 - 7 CLI tests.
 - 3 conformance integration tests.
