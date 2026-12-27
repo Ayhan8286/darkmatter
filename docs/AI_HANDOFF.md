@@ -473,3 +473,16 @@ Keep v0.1 and v0.2 frozen and preserve ADR 0003. No implementation may begin unt
 **Verification:** PR #39 documentation CI run #303 passed. PR #40 CI run #305 was queued/in progress at the last check; verify the live run before claiming success.
 
 **Exact next action:** review and resolve the v0.3 draft's explicit freeze gates, then prepare the frozen normative spec, grammar, diagnostic catalogue, resource table, and conformance matrix for approval.
+
+
+## 30. v0.3 resource-model and conformance research
+
+Source review confirms v0.2's normative limits and current implementation shape. The v0.2 reference interpreter uses an explicit expression task/value stack, while function calls remain bounded to 256 active frames. Its values are primitive i64/bool, so aggregate layout/storage/copy budgets are new v0.3 responsibilities.
+
+PR #40 now contains:
+- docs/V0.3_RESOURCE_MODEL_RESEARCH.md
+- spec/V0.3_CONFORMANCE_MATRIX_DRAFT.md
+
+Issue #41 tracks evidence-backed aggregate layout, storage, and deterministic fuel design. Do not guess numeric limits: select a representation, derive worst-case live storage, implement checked layout/cost calculations in a prototype, then add exact-boundary and one-over-limit tests. Keep v0.1/v0.2 frozen and preserve ADR 0003. No v0.3 implementation is authorized yet.
+
+Recommended architecture: Darkmatter-defined logical layout independent of Rust; reject recursive by-value aggregates; checked layout arithmetic; preflight allocation/copy; deterministic shared fuel; explicit interpreter control flow; independent verifier recomputes layout and resource invariants.
