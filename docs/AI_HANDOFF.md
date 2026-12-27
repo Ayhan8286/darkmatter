@@ -456,3 +456,20 @@ The high-level v0.3 direction was approved by the project owner on 2026-12-28. D
 Latest recorded main CI run #296 passed after the documentation updates. The completed implementation evidence includes 140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0.
 
 **Exact next action:** complete the design investigation in issue #38, then resolve the remaining semantic decisions in a normative specification draft for owner review. Do not implement until that specification and a separate implementation scope are approved.
+
+
+## 29. 2026-12-28 — v0.3 direction approved; review drafts prepared
+
+**Design tracking issue:** https://github.com/Ayhan8286/darkmatter/issues/38  
+**Review PR:** https://github.com/Ayhan8286/darkmatter/pull/40  
+**Handoff PR:** https://github.com/Ayhan8286/darkmatter/pull/39
+
+The owner approved the high-level bounded structured-data direction. PR #40 now contains a non-normative semantic draft and grammar draft. Proposed scope: records, tagged variants, exhaustive match, fixed-size arrays, explicit var locals with restricted assignment, while loops with deterministic fuel, and ordinary user-defined result/error variants.
+
+The detailed contract is not yet approved. Freeze gates include deterministic aggregate layout and copy semantics; exact array/layout/storage/type-depth limits; fuel cost table and default; diagnostic catalogue and source spans; and assignment evaluation/failure order. Dynamic allocation, recursive aggregate types, references, strings/bytes, modules, exceptions, implicit error propagation, native code generation, and self-hosting remain deferred.
+
+Keep v0.1 and v0.2 frozen and preserve ADR 0003. No implementation may begin until the owner approves the exact normative spec and a separate implementation issue is opened.
+
+**Verification:** PR #39 documentation CI run #303 passed. PR #40 CI run #305 was queued/in progress at the last check; verify the live run before claiming success.
+
+**Exact next action:** review and resolve the v0.3 draft's explicit freeze gates, then prepare the frozen normative spec, grammar, diagnostic catalogue, resource table, and conformance matrix for approval.
