@@ -312,3 +312,20 @@ The v0.2 specification and grammar remain frozen. Issue #15 remains open.
 2. Finish adversarial malformed typed-IR verifier cases (function identity, entry signature/index, call arity, slots, and branch/type invariants).
 3. Reconcile every remaining **Gap** in `spec/V0.2_CONFORMANCE_MATRIX.md` with tests or an explicit owner-approved specification clarification.
 4. Update the matrix and handoff after each verified change. Close issue #15 only when all normative exit criteria are satisfied.
+
+
+## 18. 2026-12-27 — malformed typed-IR verifier tests merged
+
+**Merged PR:** https://github.com/Ayhan8286/darkmatter/pull/27  
+**CI:** run #221 passed formatting, Clippy, the full Rust test suite, and CLI smoke checks on Rust 1.101.0.
+
+New adversarial typed-IR mutations are independently rejected for:
+- Invalid entry index and invalid main signature.
+- Duplicate function names/identity.
+- Wrong call argument count.
+- Corrupted parameter and local slots.
+- Duplicate parameter/local names.
+
+The conformance matrix has been updated. These additions are tests only; no language or runtime semantics changed.
+
+**Next:** finish the exact normative diagnostic code/phase/primary-span matrix, then inspect every remaining verifier branch for missing independent adversarial coverage. Issue #15 remains open.
