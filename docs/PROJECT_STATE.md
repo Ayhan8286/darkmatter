@@ -449,3 +449,15 @@ Final audit:
 - v0.1 and v0.2 remain frozen. ADR 0003 remains accepted. Native code generation, LLVM selection, MLIR, and self-hosting remain separate future decisions.
 - Latest main verification recorded: CI run #296 passed after the documentation updates, following the completed v0.2 implementation (140 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy with warnings denied, and CLI smoke checks).
 - Next exact action: work through issue #38 as a design review, then ask the owner to approve or revise the proposed next-version scope before writing a normative spec.
+
+
+## 12. 2026-12-28 — v0.3 direction approved; semantic drafts prepared
+
+- The project owner approved the high-level bounded structured-data direction on 2026-12-28.
+- PR #40 contains the non-normative design proposal plus review drafts: `spec/V0.3_LANGUAGE_SPEC_DRAFT.md` and `spec/V0.3_GRAMMAR_DRAFT.ebnf.md`.
+- Recommended scope: records, tagged variants, exhaustive match, fixed-size arrays, explicit var locals with restricted assignment, while loops with deterministic fuel, and ordinary user-defined result/error variants.
+- Exact aggregate layout/copy/storage limits, fuel charge table/default, diagnostic codes/spans, and assignment evaluation order remain freeze gates. No v0.3 implementation has started or been approved.
+- v0.1/v0.2 remain frozen. ADR 0003 remains accepted. No native backend, LLVM/MLIR selection, or self-hosting work is authorized by this milestone.
+- PR #39 handoff-documentation CI run #303 passed. PR #40 CI run #305 was queued/in progress at last check; do not claim it passed until confirmed.
+
+**Current exact next action:** review the v0.3 semantic and grammar drafts in PR #40. Resolve the explicit freeze gates, then freeze the normative spec and open a separate implementation issue only after owner approval.
