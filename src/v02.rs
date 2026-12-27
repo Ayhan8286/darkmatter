@@ -987,6 +987,43 @@ mod tests {
     }
 
     #[test]
+    fn structural_resource_limit_diagnostics_point_to_the_excess_token() {
+        let declarations = "fn f() -> i64 { return 0; }".repeat(MAX_FUNCTIONS);
+        let function_source = format!(
+            "{declarations}fn main() -> i64 {{ return 0; }}"
+        );
+        let function_error = parse(&function_source).unwrap_err();
+        assert_eq!(function_error[0].code, "DM1005");
+        let function_span = function_error[0].span.unwrap();
+        assert_eq!(
+            &function_source[function_span.start..function_span.end],
+            "fn"
+        );
+
+        let parameters = (0..=MAX_PARAMETERS)
+            .map(|index| format!("p{index}: i64"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let parameter_source = format!("fn main({parameters}) -> i64 {{ return 0; }}");
+        let parameter_error = parse(&parameter_source).unwrap_err();
+        assert_eq!(parameter_error[0].code, "DM1005");
+        let parameter_span = parameter_error[0].span.unwrap();
+        assert_eq!(
+            &parameter_source[parameter_span.start..parameter_span.end],
+            "p64"
+        );
+
+        let locals = (0..=MAX_LOCALS)
+            .map(|index| format!("let v{index} = 0;"))
+            .collect::<String>();
+        let local_source = format!("fn main() -> i64 {{ {locals} return 0; }}");
+        let local_error = parse(&local_source).unwrap_err();
+        assert_eq!(local_error[0].code, "DM1005");
+        let local_span = local_error[0].span.unwrap();
+        assert_eq!(&local_source[local_span.start..local_span.end], "let");
+    }
+
+    #[test]
     fn enforces_expression_node_limit_with_a_balanced_tree_and_reports_its_span() {
         fn balanced_sum(leaves: usize) -> String {
             if leaves == 1 {
