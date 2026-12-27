@@ -313,4 +313,13 @@ Always inspect live repository, issue #15, PR #21, and latest CI before continui
 - Tests cover mixed-precedence rejection, valid operator orderings, parenthesized grouping, arithmetic left associativity, and runtime comparison precedence.
 - Conformance matrix now marks total typed-IR node-limit verifier testing covered.
 - Conditional conditions are evaluated once by the interpreter's explicit task stack. No direct behavioural test is possible because v0.2 expressions are pure and side-effect-free; this is documented in the matrix.
-- Issue #15 remains open. Next: adversarial verifier mutations for any remaining invariants, especially local type table shape and unary/binary operator operand tags.
+- PR #32 and PR #33 complete the current malformed typed-IR verifier mutation suite (CI #256 and #259). Issue #15 remains open for final end-to-end conformance review and v0.1 compatibility verification.
+
+
+## 10N. Current typed-IR verifier invariant suite covered (2026-12-27)
+
+- PR #32: https://github.com/Ayhan8286/darkmatter/pull/32 — merged; CI #256 passed 132 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- PR #33: https://github.com/Ayhan8286/darkmatter/pull/33 — merged; CI #259 passed 133 library tests, 7 CLI tests, 3 conformance tests, formatting, Clippy, and CLI smoke checks.
+- Added adversarial verifier mutations for empty programs, malformed local type-table shape, unary/binary/comparison operand tags, local initializer type/table mismatch, and direct non-entry function return type mismatch.
+- Conformance matrix now marks all current typed-IR verifier invariants covered. Any future verifier branch must have a corresponding malformed-IR regression test.
+- Issue #15 remains open for final end-to-end matrix review, v0.1 corpus preservation, and any remaining language/runtime edge cases.
