@@ -2551,10 +2551,8 @@ mod semantic_tests {
 
     #[test]
     fn verifier_rejects_function_return_type_tampering() {
-        let mut program = run_compile(
-            "fn main() -> i64 { return 0; } fn helper() -> i64 { return 1; }",
-        )
-        .unwrap();
+        let mut program =
+            run_compile("fn main() -> i64 { return 0; } fn helper() -> i64 { return 1; }").unwrap();
         program.functions[1].return_type = Type::Bool;
         assert!(
             verify_typed(&program)
