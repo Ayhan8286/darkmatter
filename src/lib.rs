@@ -1595,3 +1595,7 @@ mod v03_arena_probe;
 // Isolated test-only frame lifetime and aggregate-budget prototype.
 #[cfg(test)]
 mod v03_frame_probe;
+
+// Isolated test-only unified concurrent resource-ledger prototype.
+#[cfg(test)]
+mod v03_budget_probe;
