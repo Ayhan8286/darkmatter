@@ -213,12 +213,12 @@ impl Machine {
         value: Cell,
         fuel_cost: u64,
     ) -> Result<(), MachineError> {
-        self.charge(fuel_cost)?;
         let local = self
             .frames
             .get_mut(frame_index)
             .and_then(|frame| frame.locals.get_mut(slot))
             .ok_or(MachineError::InvalidLocal)?;
+        self.charge(fuel_cost)?;
         *local = value;
         Ok(())
     }
@@ -284,14 +284,17 @@ impl Machine {
         self.check_total(current.frame_slots, next_temporary)?;
 
         let start = self.temporary_len();
+        let end = start
+            .checked_add(slots)
+            .ok_or(MachineError::ArithmeticOverflow)?;
         self.temporary_cells
             .borrow_mut()
             .try_reserve_exact(slots)
             .map_err(|_| MachineError::AllocationFailed)?;
-        self.usage.borrow_mut().temporary_slots = next_temporary;
         self.temporary_cells
             .borrow_mut()
-            .resize(start + slots, Cell::Empty);
+            .resize(end, Cell::Empty);
+        self.usage.borrow_mut().temporary_slots = next_temporary;
 
         // Drop releases both the logical reservation and its live cells,
         // including on early return or panic. Nested scopes must be LIFO.
@@ -316,9 +319,13 @@ impl Machine {
         if index >= range.len {
             return Err(MachineError::InvalidTemporary);
         }
+        let absolute = range
+            .start
+            .checked_add(index)
+            .ok_or(MachineError::InvalidTemporary)?;
         self.temporary_cells
             .borrow()
-            .get(range.start + index)
+            .get(absolute)
             .copied()
             .ok_or(MachineError::InvalidTemporary)
     }
@@ -333,11 +340,18 @@ impl Machine {
         if index >= range.len {
             return Err(MachineError::InvalidTemporary);
         }
+        let absolute = range
+            .start
+            .checked_add(index)
+            .ok_or(MachineError::InvalidTemporary)?;
+        if absolute >= self.temporary_len() {
+            return Err(MachineError::InvalidTemporary);
+        }
         self.charge(fuel_cost)?;
         let cell = self
             .temporary_cells
             .borrow_mut()
-            .get_mut(range.start + index)
+            .get_mut(absolute)
             .ok_or(MachineError::InvalidTemporary)?;
         *cell = value;
         Ok(())
