@@ -17,6 +17,16 @@ The project is developed through small, evidence-backed milestones. Normative sp
 
 The latest completed v0.2 main-branch verification is CI run [#292](https://github.com/Ayhan8286/darkmatter/actions/runs/52159449498) (140 library tests, 7 CLI tests, 3 conformance integration tests, formatting, Clippy with warnings denied, and CLI smoke checks on Rust 1.101.0). The latest v0.3 research-branch verification is run [#327](https://github.com/Ayhan8286/darkmatter/actions/runs/52162119321); it validates test-only research probes and does not mean v0.3 is implemented.
 
+## Mission and long-term vision
+
+Darkmatter's owner-approved mission is to **build an open, verifiable, AI-native foundation that unifies software creation and scientific computing, accelerates the development of artificial intelligence, and expands humanity's ability to solve difficult problems.**
+
+The intended long-term feedback loop is that Darkmatter helps people build and improve AI systems, while increasingly capable AI systems help people research, test, and improve Darkmatter. This is an ambition to validate with measurable outcomes, not a claim of exponential progress or autonomous self-improvement.
+
+The ecosystem aims to make application, web, backend, mobile, desktop, systems, cloud, machine learning, AI model development, and scientific computing work together through shared foundations and interoperable interfaces. Unified does not mean forcing every workload into one abstraction or building every subsystem at once.
+
+See [MISSION.md](docs/MISSION.md) for the full mission, principles, and success measures.
+
 ## Product vision
 
 The intended ecosystem includes:
