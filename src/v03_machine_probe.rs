@@ -8,6 +8,8 @@ use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
+use crate::v03_growth_probe::{GrowthClass, GrowthLedger};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Limits {
     max_frames: usize,
@@ -91,6 +93,7 @@ struct Machine {
     tasks: Vec<Task>,
     temporary_regions: Rc<RefCell<Vec<Vec<Cell>>>>,
     fuel_remaining: u64,
+    growth: GrowthLedger,
 }
 
 impl Machine {
@@ -102,11 +105,16 @@ impl Machine {
             tasks: Vec::new(),
             temporary_regions: Rc::new(RefCell::new(Vec::new())),
             fuel_remaining: fuel,
+            growth: GrowthLedger::default(),
         }
     }
 
     fn usage(&self) -> Usage {
         *self.usage.borrow()
+    }
+
+    fn growth_ledger(&self) -> GrowthLedger {
+        self.growth
     }
 
     fn frame_depth(&self) -> usize {
@@ -218,13 +226,28 @@ impl Machine {
         self.check_total(next_frame_slots, current.temporary_slots)?;
 
         let mut locals = Vec::new();
+        let locals_capacity_before = locals.capacity();
         locals
             .try_reserve_exact(local_count)
             .map_err(|_| MachineError::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::FrameLocalCells,
+            locals_capacity_before,
+            local_count,
+            locals.capacity(),
+        );
         locals.resize(local_count, Cell::Empty);
+
+        let frame_capacity_before = self.frames.capacity();
         self.frames
             .try_reserve(1)
             .map_err(|_| MachineError::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::FrameDescriptors,
+            frame_capacity_before,
+            1,
+            self.frames.capacity(),
+        );
 
         // Commit only after every limit check and allocation succeeds.
         self.frames.push(Frame {
@@ -341,9 +364,16 @@ impl Machine {
                 limit: self.limits.max_task_entries,
             });
         }
+        let capacity_before = self.tasks.capacity();
         self.tasks
             .try_reserve(1)
             .map_err(|_| MachineError::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::TaskEntries,
+            capacity_before,
+            1,
+            self.tasks.capacity(),
+        );
         self.tasks.push(task);
         self.usage.borrow_mut().task_entries = next;
         Ok(())
@@ -401,16 +431,32 @@ impl Machine {
         }
 
         let mut cells = Vec::new();
+        let cells_capacity_before = cells.capacity();
         cells
             .try_reserve_exact(slots)
             .map_err(|_| MachineError::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::TemporaryCells,
+            cells_capacity_before,
+            slots,
+            cells.capacity(),
+        );
         cells.resize(slots, Cell::Empty);
         let start = self.temporary_scope_depth();
-        self.temporary_regions
-            .borrow_mut()
-            .try_reserve(1)
-            .map_err(|_| MachineError::AllocationFailed)?;
-        self.temporary_regions.borrow_mut().push(cells);
+        {
+            let mut regions = self.temporary_regions.borrow_mut();
+            let regions_capacity_before = regions.capacity();
+            regions
+                .try_reserve(1)
+                .map_err(|_| MachineError::AllocationFailed)?;
+            self.growth.record(
+                GrowthClass::TemporaryRegionDescriptors,
+                regions_capacity_before,
+                1,
+                regions.capacity(),
+            );
+            regions.push(cells);
+        }
         {
             let mut usage = self.usage.borrow_mut();
             usage.temporary_slots = next_temporary;
