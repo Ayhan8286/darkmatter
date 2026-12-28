@@ -288,6 +288,44 @@ impl Machine {
         Ok(())
     }
 
+    fn copy_frame_range(
+        &mut self,
+        frame_index: usize,
+        source_start: usize,
+        destination_start: usize,
+        slots: usize,
+        fuel_cost: u64,
+    ) -> Result<(), MachineError> {
+        let frame = self.frames.get(frame_index).ok_or(MachineError::InvalidLocal)?;
+        let source_end = source_start
+            .checked_add(slots)
+            .ok_or(MachineError::ArithmeticOverflow)?;
+        let destination_end = destination_start
+            .checked_add(slots)
+            .ok_or(MachineError::ArithmeticOverflow)?;
+        if source_end > frame.locals.len() || destination_end > frame.locals.len() {
+            return Err(MachineError::InvalidLocal);
+        }
+
+        self.with_temporary(slots, |machine, snapshot| {
+            for offset in 0..slots {
+                let value = machine.read_local(frame_index, source_start + offset)?;
+                machine.write_temporary(snapshot, offset, value, 0)?;
+            }
+            machine.charge(fuel_cost)?;
+            for offset in 0..slots {
+                let value = machine.read_temporary(snapshot, offset)?;
+                let local = machine
+                    .frames
+                    .get_mut(frame_index)
+                    .and_then(|frame| frame.locals.get_mut(destination_start + offset))
+                    .ok_or(MachineError::InvalidLocal)?;
+                *local = value;
+            }
+            Ok(())
+        })
+    }
+
     fn push_task(&mut self, task: Task) -> Result<(), MachineError> {
         let next = self
             .usage()
@@ -699,6 +737,43 @@ fn loop_like_program_counter_transitions_use_no_host_recursion() {
     assert_eq!(iterations, 20);
     assert_eq!(machine.fuel_remaining(), 80);
     assert_eq!(machine.frames[0].program_counter, 19);
+}
+
+#[test]
+fn overlapping_frame_aggregate_copy_uses_snapshot_semantics() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 5).unwrap();
+    for (index, value) in [1, 2, 3, 4].into_iter().enumerate() {
+        machine.write_local(0, index, Cell::I64(value), 0).unwrap();
+    }
+
+    machine.copy_frame_range(0, 0, 1, 3, 5).unwrap();
+
+    assert_eq!(
+        (0..4)
+            .map(|index| machine.read_local(0, index).unwrap())
+            .collect::<Vec<_>>(),
+        [Cell::I64(1), Cell::I64(1), Cell::I64(2), Cell::I64(3)]
+    );
+    assert_eq!(machine.fuel_remaining(), 95);
+    assert_eq!(machine.usage().temporary_slots, 0);
+}
+
+#[test]
+fn callee_return_value_is_copied_before_frame_pop() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 2).unwrap();
+    machine.push_frame(2, 1).unwrap();
+    machine.write_local(1, 0, Cell::I64(42), 0).unwrap();
+
+    let returned = machine.read_local(1, 0).unwrap();
+    machine.write_local(0, 1, returned, 2).unwrap();
+    machine.pop_frame().unwrap();
+
+    assert_eq!(machine.read_local(0, 1), Ok(Cell::I64(42)));
+    assert_eq!(machine.frame_depth(), 1);
+    assert_eq!(machine.usage().frame_slots, 2);
+    assert_eq!(machine.fuel_remaining(), 98);
 }
 
 #[test]
