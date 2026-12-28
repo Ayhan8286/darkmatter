@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
-use crate::v03_growth_probe::{GrowthClass, GrowthLedger};
+use crate::v03_growth_probe::{CapacitySnapshot, GrowthClass, GrowthLedger};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Limits {
@@ -94,6 +94,7 @@ struct Machine {
     temporary_regions: Rc<RefCell<Vec<Vec<Cell>>>>,
     fuel_remaining: u64,
     growth: GrowthLedger,
+    peak_capacity: CapacitySnapshot,
 }
 
 impl Machine {
@@ -106,6 +107,7 @@ impl Machine {
             temporary_regions: Rc::new(RefCell::new(Vec::new())),
             fuel_remaining: fuel,
             growth: GrowthLedger::default(),
+            peak_capacity: CapacitySnapshot::default(),
         }
     }
 
@@ -115,6 +117,50 @@ impl Machine {
 
     fn growth_ledger(&self) -> GrowthLedger {
         self.growth
+    }
+
+    fn capacity_snapshot(&self) -> Result<CapacitySnapshot, MachineError> {
+        let footprint = self.vector_payload_footprint()?;
+        let frame_cell_capacity_elements =
+            self.frames.iter().try_fold(0_usize, |total, frame| {
+                total
+                    .checked_add(frame.locals.capacity())
+                    .ok_or(MachineError::ArithmeticOverflow)
+            })?;
+        let temporary_cell_capacity_elements = self
+            .temporary_regions
+            .borrow()
+            .iter()
+            .try_fold(0_usize, |total, cells| {
+                total
+                    .checked_add(cells.capacity())
+                    .ok_or(MachineError::ArithmeticOverflow)
+            })?;
+        let total_cell_capacity_elements = frame_cell_capacity_elements
+            .checked_add(temporary_cell_capacity_elements)
+            .ok_or(MachineError::ArithmeticOverflow)?;
+
+        Ok(CapacitySnapshot {
+            frame_descriptor_capacity_elements: self.frames.capacity(),
+            frame_cell_capacity_elements,
+            temporary_descriptor_capacity_elements: self.temporary_regions.borrow().capacity(),
+            temporary_cell_capacity_elements,
+            task_capacity_elements: self.tasks.capacity(),
+            shared_cell_arena_capacity_elements: 0,
+            total_cell_capacity_elements,
+            total_vector_payload_capacity_bytes: footprint.total_vector_payload_capacity_bytes,
+        })
+    }
+
+    fn update_peak_capacity(&mut self) {
+        let current = self
+            .capacity_snapshot()
+            .expect("research capacity snapshot arithmetic");
+        self.peak_capacity = self.peak_capacity.merge_high_water(current);
+    }
+
+    fn peak_capacity_snapshot(&self) -> CapacitySnapshot {
+        self.peak_capacity
     }
 
     fn frame_depth(&self) -> usize {
@@ -256,6 +302,7 @@ impl Machine {
             locals,
         });
         self.usage.borrow_mut().frame_slots = next_frame_slots;
+        self.update_peak_capacity();
         Ok(())
     }
 
@@ -376,6 +423,7 @@ impl Machine {
         );
         self.tasks.push(task);
         self.usage.borrow_mut().task_entries = next;
+        self.update_peak_capacity();
         Ok(())
     }
 
@@ -462,6 +510,7 @@ impl Machine {
             usage.temporary_slots = next_temporary;
             usage.temporary_scopes = next_scope_count;
         }
+        self.update_peak_capacity();
 
         // Each scope owns a separate buffer. Dropping it releases that buffer
         // and its logical reservation, including on errors or panic unwinding.
