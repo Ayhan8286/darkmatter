@@ -832,3 +832,24 @@ fn executes_shared_w0_to_w9_workload_matrix() {
         }
     }
 }
+
+#[test]
+fn growth_ledger_records_actual_flat_arena_reservations() {
+    use crate::v03_growth_probe::GrowthLedger;
+
+    let mut machine = test_machine();
+    machine.push_frame(1, 0, 2).unwrap();
+    machine.push_task(1).unwrap();
+    machine
+        .with_temporary(3, |_machine, _range| Ok(()))
+        .unwrap();
+
+    let growth: GrowthLedger = machine.growth_ledger();
+    assert_eq!(growth.frame_descriptors.reservation_calls, 1);
+    assert_eq!(growth.temporary_scope_descriptors.reservation_calls, 1);
+    assert_eq!(growth.task_entries.reservation_calls, 1);
+    assert_eq!(growth.flat_arena_cells.reservation_calls, 2);
+    assert_eq!(growth.flat_arena_cells.requested_additional_elements, 5);
+    assert!(growth.flat_arena_cells.capacity_after_elements >= 5);
+    assert!(growth.flat_arena_cells.capacity_growth_elements >= 5);
+}
