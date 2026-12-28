@@ -80,6 +80,50 @@ impl GrowthLedger {
     }
 }
 
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct CapacitySnapshot {
+    pub(crate) frame_descriptor_capacity_elements: usize,
+    pub(crate) frame_cell_capacity_elements: usize,
+    pub(crate) temporary_descriptor_capacity_elements: usize,
+    pub(crate) temporary_cell_capacity_elements: usize,
+    pub(crate) task_capacity_elements: usize,
+    pub(crate) shared_cell_arena_capacity_elements: usize,
+    pub(crate) total_cell_capacity_elements: usize,
+    pub(crate) total_vector_payload_capacity_bytes: usize,
+}
+
+impl CapacitySnapshot {
+    pub(crate) fn merge_high_water(self, other: Self) -> Self {
+        Self {
+            frame_descriptor_capacity_elements: self
+                .frame_descriptor_capacity_elements
+                .max(other.frame_descriptor_capacity_elements),
+            frame_cell_capacity_elements: self
+                .frame_cell_capacity_elements
+                .max(other.frame_cell_capacity_elements),
+            temporary_descriptor_capacity_elements: self
+                .temporary_descriptor_capacity_elements
+                .max(other.temporary_descriptor_capacity_elements),
+            temporary_cell_capacity_elements: self
+                .temporary_cell_capacity_elements
+                .max(other.temporary_cell_capacity_elements),
+            task_capacity_elements: self
+                .task_capacity_elements
+                .max(other.task_capacity_elements),
+            shared_cell_arena_capacity_elements: self
+                .shared_cell_arena_capacity_elements
+                .max(other.shared_cell_arena_capacity_elements),
+            total_cell_capacity_elements: self
+                .total_cell_capacity_elements
+                .max(other.total_cell_capacity_elements),
+            total_vector_payload_capacity_bytes: self
+                .total_vector_payload_capacity_bytes
+                .max(other.total_vector_payload_capacity_bytes),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
