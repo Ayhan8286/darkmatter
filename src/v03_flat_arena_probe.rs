@@ -285,10 +285,7 @@ impl Machine {
             .temporary_scopes
             .get(range.scope_index)
             .ok_or(Error::InvalidTemporary)?;
-        if scope.base != range.base
-            || scope.slots != range.slots
-            || index >= range.slots
-        {
+        if scope.base != range.base || scope.slots != range.slots || index >= range.slots {
             return Err(Error::InvalidTemporary);
         }
         Ok(self.arena[range.base + index])
