@@ -1017,3 +1017,30 @@ fn executes_shared_w0_to_w9_workload_matrix() {
         }
     }
 }
+
+#[test]
+fn growth_ledger_records_actual_multi_buffer_reservations() {
+    use crate::v03_growth_probe::GrowthLedger;
+
+    let mut machine = test_machine();
+    machine.push_frame(1, 2).unwrap();
+    machine.push_task(Task::Evaluate(1)).unwrap();
+    machine
+        .with_temporary(3, |machine, _range| {
+            let during = machine.growth_ledger();
+            assert_eq!(during.temporary_cells.reservation_calls, 1);
+            assert_eq!(during.temporary_cells.requested_additional_elements, 3);
+            assert!(during.temporary_cells.capacity_after_elements >= 3);
+            Ok(())
+        })
+        .unwrap();
+
+    let growth: GrowthLedger = machine.growth_ledger();
+    assert_eq!(growth.frame_local_cells.reservation_calls, 1);
+    assert_eq!(growth.frame_local_cells.requested_additional_elements, 2);
+    assert!(growth.frame_local_cells.capacity_after_elements >= 2);
+    assert_eq!(growth.frame_descriptors.reservation_calls, 1);
+    assert_eq!(growth.task_entries.reservation_calls, 1);
+    assert_eq!(growth.temporary_region_descriptors.reservation_calls, 1);
+    assert!(growth.temporary_cells.capacity_growth_elements >= 3);
+}
