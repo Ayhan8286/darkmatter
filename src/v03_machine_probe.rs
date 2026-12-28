@@ -846,7 +846,6 @@ fn temporary_and_frame_storage_limits_are_checked_independently() {
     assert_eq!(machine.usage(), Usage::default());
 }
 
-
 #[test]
 fn executes_shared_w0_to_w9_workload_matrix() {
     use crate::v03_workload_matrix::{MATRIX, Workload};
@@ -871,9 +870,7 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.usage().frame_slots, 0);
             }
             Workload::RetainedCallerTemporary => {
-                machine
-                    .push_frame(1, scenario.slots_per_frame)
-                    .unwrap();
+                machine.push_frame(1, scenario.slots_per_frame).unwrap();
                 machine
                     .with_temporary(scenario.slots_per_scope, |machine, outer| {
                         machine.write_temporary(outer, 0, Cell::I64(77), 0)?;
@@ -887,9 +884,7 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.usage().frame_slots, scenario.slots_per_frame);
             }
             Workload::NestedTemporaryScopes => {
-                machine
-                    .push_frame(1, scenario.slots_per_frame)
-                    .unwrap();
+                machine.push_frame(1, scenario.slots_per_frame).unwrap();
                 machine
                     .with_temporary(scenario.slots_per_scope, |machine, outer| {
                         machine.with_temporary(scenario.slots_per_scope, |machine, middle| {
@@ -909,9 +904,7 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.usage().temporary_scopes, 0);
             }
             Workload::OverlappingCopy => {
-                machine
-                    .push_frame(1, scenario.slots_per_frame)
-                    .unwrap();
+                machine.push_frame(1, scenario.slots_per_frame).unwrap();
                 for (slot, value) in [1, 2, 3, 4].into_iter().enumerate() {
                     machine.write_local(0, slot, Cell::I64(value), 0).unwrap();
                 }
@@ -921,12 +914,8 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.read_local(0, 3), Ok(Cell::I64(3)));
             }
             Workload::ReturnValueCopy => {
-                machine
-                    .push_frame(1, scenario.slots_per_frame)
-                    .unwrap();
-                machine
-                    .push_frame(2, scenario.slots_per_frame)
-                    .unwrap();
+                machine.push_frame(1, scenario.slots_per_frame).unwrap();
+                machine.push_frame(2, scenario.slots_per_frame).unwrap();
                 let returned = Cell::I64(42);
                 machine.write_local(1, 0, returned, 0).unwrap();
                 machine.write_local(0, 1, returned, 1).unwrap();
@@ -934,9 +923,7 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.read_local(0, 1), Ok(Cell::I64(42)));
             }
             Workload::RepeatedCopy => {
-                machine
-                    .push_frame(1, scenario.slots_per_frame)
-                    .unwrap();
+                machine.push_frame(1, scenario.slots_per_frame).unwrap();
                 for slot in 0..scenario.copy_slots {
                     machine
                         .write_local(0, slot, Cell::I64(slot as i64 + 1), 0)
@@ -955,16 +942,11 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                         .push_frame(id as u32, scenario.slots_per_frame)
                         .unwrap();
                 }
-                assert_eq!(
-                    machine.push_frame(99, 1),
-                    Err(MachineError::FrameLimit)
-                );
+                assert_eq!(machine.push_frame(99, 1), Err(MachineError::FrameLimit));
                 assert_eq!(machine.frame_depth(), scenario.frames);
             }
             Workload::FuelBoundary => {
-                machine
-                    .push_frame(1, scenario.slots_per_frame)
-                    .unwrap();
+                machine.push_frame(1, scenario.slots_per_frame).unwrap();
                 assert_eq!(
                     machine.write_local(0, 0, Cell::I64(9), scenario.fuel + 1),
                     Err(MachineError::FuelExhausted {
@@ -978,10 +960,9 @@ fn executes_shared_w0_to_w9_workload_matrix() {
             Workload::CleanupAfterFailure => {
                 let failed: Result<(), MachineError> =
                     machine.with_temporary(scenario.slots_per_scope, |machine, _outer| {
-                        machine.with_temporary(
-                            scenario.slots_per_scope,
-                            |_machine, _inner| Err(MachineError::InvalidTemporary),
-                        )
+                        machine.with_temporary(scenario.slots_per_scope, |_machine, _inner| {
+                            Err(MachineError::InvalidTemporary)
+                        })
                     });
                 assert_eq!(failed, Err(MachineError::InvalidTemporary));
                 assert_eq!(machine.usage().temporary_slots, 0);
