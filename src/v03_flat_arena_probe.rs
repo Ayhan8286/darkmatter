@@ -5,6 +5,8 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
+use crate::v03_growth_probe::{GrowthClass, GrowthLedger};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Limits {
     max_frames: usize,
@@ -81,6 +83,7 @@ struct Machine {
     temporary_scopes: Vec<TemporaryScope>,
     tasks: Vec<u32>,
     fuel: u64,
+    growth: GrowthLedger,
 }
 
 impl Machine {
@@ -92,7 +95,12 @@ impl Machine {
             temporary_scopes: Vec::new(),
             tasks: Vec::new(),
             fuel,
+            growth: GrowthLedger::default(),
         }
+    }
+
+    fn growth_ledger(&self) -> GrowthLedger {
+        self.growth
     }
 
     fn live_frame_slots(&self) -> usize {
@@ -140,12 +148,27 @@ impl Machine {
             });
         }
 
+        let frame_capacity_before = self.frames.capacity();
         self.frames
             .try_reserve(1)
             .map_err(|_| Error::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::FrameDescriptors,
+            frame_capacity_before,
+            1,
+            self.frames.capacity(),
+        );
+
+        let arena_capacity_before = self.arena.capacity();
         self.arena
             .try_reserve_exact(local_slots)
             .map_err(|_| Error::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::FlatArenaCells,
+            arena_capacity_before,
+            local_slots,
+            self.arena.capacity(),
+        );
         let base = self.arena.len();
         self.arena.resize(total, Cell::Empty);
         self.frames.push(Frame {
@@ -223,12 +246,27 @@ impl Machine {
             });
         }
 
+        let scope_capacity_before = self.temporary_scopes.capacity();
         self.temporary_scopes
             .try_reserve(1)
             .map_err(|_| Error::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::TemporaryScopeDescriptors,
+            scope_capacity_before,
+            1,
+            self.temporary_scopes.capacity(),
+        );
+
+        let arena_capacity_before = self.arena.capacity();
         self.arena
             .try_reserve_exact(slots)
             .map_err(|_| Error::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::FlatArenaCells,
+            arena_capacity_before,
+            slots,
+            self.arena.capacity(),
+        );
         let base = self.arena.len();
         let scope_index = self.temporary_scopes.len();
         let frame_depth = self.frames.len();
@@ -328,9 +366,16 @@ impl Machine {
         if self.tasks.len() >= self.limits.max_tasks {
             return Err(Error::TaskLimit);
         }
+        let task_capacity_before = self.tasks.capacity();
         self.tasks
             .try_reserve(1)
             .map_err(|_| Error::AllocationFailed)?;
+        self.growth.record(
+            GrowthClass::TaskEntries,
+            task_capacity_before,
+            1,
+            self.tasks.capacity(),
+        );
         self.tasks.push(task);
         Ok(())
     }
