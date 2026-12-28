@@ -225,31 +225,31 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
         &scratch,
     ));
     let peak = memory_sample();
-    let storage_payload_bytes = (frame_buffers.iter().map(|v| v.capacity()).sum::<usize>()
-        + temporary_buffers
-            .iter()
-            .map(|v| v.capacity())
-            .sum::<usize>()
-        + flat_cells.capacity()
-        + tasks.capacity()
-        + scratch.as_ref().map_or(0, Vec::capacity))
-    .checked_mul(std::mem::size_of::<u64>())
-    .unwrap_or(usize::MAX)
-    .saturating_add(
-        descriptors
-            .capacity()
-            .saturating_mul(std::mem::size_of::<usize>()),
-    )
-    .saturating_add(
-        frame_buffers
-            .capacity()
-            .saturating_mul(std::mem::size_of::<Vec<u64>>()),
-    )
-    .saturating_add(
-        temporary_buffers
-            .capacity()
-            .saturating_mul(std::mem::size_of::<Vec<u64>>()),
-    );
+    let cell_capacity_elements = frame_buffers
+        .iter()
+        .chain(temporary_buffers.iter())
+        .fold(0_usize, |total, values| {
+            total.saturating_add(values.capacity())
+        })
+        .saturating_add(flat_cells.capacity())
+        .saturating_add(tasks.capacity())
+        .saturating_add(scratch.as_ref().map_or(0, Vec::capacity));
+    let descriptor_bytes = descriptors
+        .capacity()
+        .saturating_mul(std::mem::size_of::<usize>())
+        .saturating_add(
+            frame_buffers
+                .capacity()
+                .saturating_mul(std::mem::size_of::<Vec<u64>>()),
+        )
+        .saturating_add(
+            temporary_buffers
+                .capacity()
+                .saturating_mul(std::mem::size_of::<Vec<u64>>()),
+        );
+    let storage_payload_bytes = cell_capacity_elements
+        .saturating_mul(std::mem::size_of::<u64>())
+        .saturating_add(descriptor_bytes);
 
     // Keep allocations alive until after the peak sample, then let the child exit.
     println!(
