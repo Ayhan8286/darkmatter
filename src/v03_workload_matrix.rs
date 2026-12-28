@@ -38,7 +38,7 @@ pub(crate) const MATRIX: [Scenario; 10] = [
     Scenario { id: "W2", workload: Workload::RetainedCallerTemporary, frames: 2, slots_per_frame: 2, temporary_scopes: 1, slots_per_scope: 2, copy_slots: 0, repetitions: 1, fuel: 100 },
     Scenario { id: "W3", workload: Workload::NestedTemporaryScopes, frames: 1, slots_per_frame: 1, temporary_scopes: 3, slots_per_scope: 1, copy_slots: 0, repetitions: 1, fuel: 100 },
     Scenario { id: "W4", workload: Workload::OverlappingCopy, frames: 1, slots_per_frame: 5, temporary_scopes: 1, slots_per_scope: 3, copy_slots: 3, repetitions: 1, fuel: 10 },
-    Scenario { id: "W5", workload: Workload::ReturnValueCopy, frames: 2, slots_per_frame: 2, temporary_scopes: 1, slots_per_scope: 1, copy_slots: 1, repetitions: 1, fuel: 10 },
+    Scenario { id: "W5", workload: Workload::ReturnValueCopy, frames: 2, slots_per_frame: 2, temporary_scopes: 0, slots_per_scope: 0, copy_slots: 1, repetitions: 1, fuel: 10 },
     Scenario { id: "W6", workload: Workload::RepeatedCopy, frames: 1, slots_per_frame: 6, temporary_scopes: 1, slots_per_scope: 3, copy_slots: 3, repetitions: 8, fuel: 80 },
     Scenario { id: "W7", workload: Workload::LimitBoundary, frames: 4, slots_per_frame: 1, temporary_scopes: 0, slots_per_scope: 0, copy_slots: 0, repetitions: 1, fuel: 100 },
     Scenario { id: "W8", workload: Workload::FuelBoundary, frames: 1, slots_per_frame: 1, temporary_scopes: 0, slots_per_scope: 0, copy_slots: 0, repetitions: 1, fuel: 2 },
