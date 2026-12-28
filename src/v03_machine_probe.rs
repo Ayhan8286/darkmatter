@@ -944,9 +944,12 @@ fn temporary_and_frame_storage_limits_are_checked_independently() {
 #[test]
 fn executes_shared_w0_to_w9_workload_matrix() {
     use crate::v03_workload_matrix::{MATRIX, Workload};
+    use crate::v03_growth_probe::{LogicalSnapshot, ScenarioReport};
 
-    for scenario in MATRIX {
+    let mut reports: [Option<ScenarioReport>; 10] = [None; 10];
+    for (index, scenario) in MATRIX.into_iter().enumerate() {
         let mut machine = Machine::new(test_machine().limits, scenario.fuel);
+        let baseline = machine.capacity_snapshot().unwrap();
         match scenario.workload {
             Workload::EmptyBaseline => {
                 assert_eq!(machine.usage(), Usage::default());
@@ -1064,6 +1067,31 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.usage().temporary_scopes, 0);
             }
         }
+        let report = ScenarioReport {
+            scenario_id: scenario.id,
+            baseline,
+            high_water: machine.peak_capacity_snapshot(),
+            post_cleanup: machine.capacity_snapshot().unwrap(),
+            growth: machine.growth_ledger(),
+            logical_post_cleanup: LogicalSnapshot {
+                frame_depth: machine.frame_depth(),
+                frame_slots: machine.usage().frame_slots,
+                temporary_scope_depth: machine.temporary_scope_depth(),
+                temporary_slots: machine.usage().temporary_slots,
+                task_entries: machine.task_depth(),
+            },
+        };
+        reports[index] = Some(report);
+    }
+
+    for (index, scenario) in MATRIX.into_iter().enumerate() {
+        let report = reports[index].expect("every workload emits one report");
+        assert_eq!(report.scenario_id, scenario.id);
+        assert_eq!(report.baseline, CapacitySnapshot::default());
+        assert!(report.high_water.total_vector_payload_capacity_bytes
+            >= report.baseline.total_vector_payload_capacity_bytes);
+        assert_eq!(report.logical_post_cleanup.temporary_scope_depth, 0);
+        assert_eq!(report.logical_post_cleanup.temporary_slots, 0);
     }
 }
 
