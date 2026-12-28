@@ -80,7 +80,6 @@ impl GrowthLedger {
     }
 }
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct CapacitySnapshot {
     pub(crate) frame_descriptor_capacity_elements: usize,
