@@ -24,16 +24,16 @@ struct Shape {
 
 fn shape(id: &str) -> Option<Shape> {
     Some(match id {
-        "W0" => Shape { frames: 0, slots_per_frame: 0, scopes: 0, slots_per_scope: 0, copy_slots: 0, repetitions: 0, tasks: 0 },
-        "W1" => Shape { frames: 4, slots_per_frame: 2, scopes: 0, slots_per_scope: 0, copy_slots: 0, repetitions: 1, tasks: 4 },
-        "W2" => Shape { frames: 2, slots_per_frame: 2, scopes: 1, slots_per_scope: 2, copy_slots: 0, repetitions: 1, tasks: 4 },
-        "W3" => Shape { frames: 1, slots_per_frame: 1, scopes: 3, slots_per_scope: 1, copy_slots: 0, repetitions: 1, tasks: 3 },
-        "W4" => Shape { frames: 1, slots_per_frame: 5, scopes: 1, slots_per_scope: 3, copy_slots: 3, repetitions: 1, tasks: 3 },
-        "W5" => Shape { frames: 2, slots_per_frame: 2, scopes: 0, slots_per_scope: 0, copy_slots: 1, repetitions: 1, tasks: 2 },
-        "W6" => Shape { frames: 1, slots_per_frame: 6, scopes: 1, slots_per_scope: 3, copy_slots: 3, repetitions: 8, tasks: 8 },
-        "W7" => Shape { frames: 4, slots_per_frame: 1, scopes: 0, slots_per_scope: 0, copy_slots: 0, repetitions: 1, tasks: 4 },
-        "W8" => Shape { frames: 1, slots_per_frame: 1, scopes: 0, slots_per_scope: 0, copy_slots: 0, repetitions: 1, tasks: 1 },
-        "W9" => Shape { frames: 0, slots_per_frame: 0, scopes: 2, slots_per_scope: 2, copy_slots: 0, repetitions: 1, tasks: 4 },
+        "W0" => Shape {\n            frames: 0,\n            slots_per_frame: 0,\n            scopes: 0,\n            slots_per_scope: 0,\n            copy_slots: 0,\n            repetitions: 0,\n            tasks: 0,\n        },
+        "W1" => Shape {\n            frames: 4,\n            slots_per_frame: 2,\n            scopes: 0,\n            slots_per_scope: 0,\n            copy_slots: 0,\n            repetitions: 1,\n            tasks: 4,\n        },
+        "W2" => Shape {\n            frames: 2,\n            slots_per_frame: 2,\n            scopes: 1,\n            slots_per_scope: 2,\n            copy_slots: 0,\n            repetitions: 1,\n            tasks: 4,\n        },
+        "W3" => Shape {\n            frames: 1,\n            slots_per_frame: 1,\n            scopes: 3,\n            slots_per_scope: 1,\n            copy_slots: 0,\n            repetitions: 1,\n            tasks: 3,\n        },
+        "W4" => Shape {\n            frames: 1,\n            slots_per_frame: 5,\n            scopes: 1,\n            slots_per_scope: 3,\n            copy_slots: 3,\n            repetitions: 1,\n            tasks: 3,\n        },
+        "W5" => Shape {\n            frames: 2,\n            slots_per_frame: 2,\n            scopes: 0,\n            slots_per_scope: 0,\n            copy_slots: 1,\n            repetitions: 1,\n            tasks: 2,\n        },
+        "W6" => Shape {\n            frames: 1,\n            slots_per_frame: 6,\n            scopes: 1,\n            slots_per_scope: 3,\n            copy_slots: 3,\n            repetitions: 8,\n            tasks: 8,\n        },
+        "W7" => Shape {\n            frames: 4,\n            slots_per_frame: 1,\n            scopes: 0,\n            slots_per_scope: 0,\n            copy_slots: 0,\n            repetitions: 1,\n            tasks: 4,\n        },
+        "W8" => Shape {\n            frames: 1,\n            slots_per_frame: 1,\n            scopes: 0,\n            slots_per_scope: 0,\n            copy_slots: 0,\n            repetitions: 1,\n            tasks: 1,\n        },
+        "W9" => Shape {\n            frames: 0,\n            slots_per_frame: 0,\n            scopes: 2,\n            slots_per_scope: 2,\n            copy_slots: 0,\n            repetitions: 1,\n            tasks: 4,\n        },
         _ => return None,
     })
 }
@@ -53,17 +53,17 @@ fn memory_sample() -> MemorySample {
             rest.split_whitespace().next()?.parse().ok()
         })
     };
-    MemorySample { rss_kib: parse("VmRSS:"), hwm_kib: parse("VmHWM:") }
+    MemorySample {\n        rss_kib: parse("VmRSS:"),\n        hwm_kib: parse("VmHWM:"),\n    }
 }
 
 #[cfg(not(target_os = "linux"))]
 fn memory_sample() -> MemorySample {
-    MemorySample { rss_kib: None, hwm_kib: None }
+    MemorySample {\n        rss_kib: None,\n        hwm_kib: None,\n    }
 }
 
 fn allocate(count: usize) -> Result<Vec<u64>, String> {
     let mut values = Vec::new();
-    values.try_reserve_exact(count).map_err(|e| format!("allocation failed: {e}"))?;
+    values\n        .try_reserve_exact(count)\n        .map_err(|e| format!("allocation failed: {e}"))?;
     values.resize(count, 0xD4A7_4A7A_D4A7_4A7A);
     Ok(values)
 }
@@ -88,11 +88,11 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
     let task_count = fixture.tasks.saturating_mul(scale);
 
     if model == "multi" {
-        frame_buffers.try_reserve_exact(frame_count).map_err(|e| e.to_string())?;
+        frame_buffers\n            .try_reserve_exact(frame_count)\n            .map_err(|e| e.to_string())?;
         for _ in 0..frame_count {
             frame_buffers.push(allocate(frame_slots)?);
         }
-        temporary_buffers.try_reserve_exact(scope_count).map_err(|e| e.to_string())?;
+        temporary_buffers\n            .try_reserve_exact(scope_count)\n            .map_err(|e| e.to_string())?;
         for _ in 0..scope_count {
             temporary_buffers.push(allocate(scope_slots)?);
         }
@@ -107,7 +107,7 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
     }
 
     tasks = allocate(task_count)?;
-    let mut scratch = if copy_count > 0 { Some(allocate(copy_count)?) } else { None };
+    let mut scratch = if copy_count > 0 {\n        Some(allocate(copy_count)?)\n    } else {\n        None\n    };
     if let Some(values) = scratch.as_mut() {
         for iteration in 0..fixture.repetitions {
             let index = iteration % copy_count;
@@ -115,7 +115,7 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
             black_box(&*values);
         }
     }
-    black_box((&frame_buffers, &temporary_buffers, &flat_cells, &descriptors, &tasks, &scratch));
+    black_box((\n        &frame_buffers,\n        &temporary_buffers,\n        &flat_cells,\n        &descriptors,\n        &tasks,\n        &scratch,\n    ));
     let peak = memory_sample();
     let storage_payload_bytes = (frame_buffers.iter().map(|v| v.capacity()).sum::<usize>()
         + temporary_buffers.iter().map(|v| v.capacity()).sum::<usize>()
@@ -128,7 +128,7 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
     // Keep allocations alive until after the peak sample, then let the child exit.
     println!(
         "{{\"kind\":\"sample\",\"scenario\":\"{scenario}\",\"model\":\"{model}\",\"scale\":{scale},\"baseline_rss_kib\":{},\"baseline_hwm_kib\":{},\"peak_rss_kib\":{},\"peak_hwm_kib\":{},\"logical_frame_count\":{frame_count},\"logical_frame_slots_each\":{frame_slots},\"logical_scope_count\":{scope_count},\"logical_scope_slots_each\":{scope_slots},\"task_entries\":{task_count},\"copy_slots\":{copy_count},\"repetitions\":{},\"storage_payload_bytes\":{}}}",
-        opt(baseline.rss_kib), opt(baseline.hwm_kib), opt(peak.rss_kib), opt(peak.hwm_kib),
+        opt(baseline.rss_kib),\n        opt(baseline.hwm_kib),\n        opt(peak.rss_kib),\n        opt(peak.hwm_kib),
         fixture.repetitions,
         storage_payload_bytes
     );
@@ -150,7 +150,7 @@ fn run_parent(repetitions: usize, scale: usize, smoke: bool) -> Result<(), Strin
     println!(
         "{{\"kind\":\"environment\",\"os\":\"{}\",\"arch\":\"{}\",\"rustc\":\"{}\",\"allocator\":\"Rust default global allocator (platform-dependent)\",\"profile\":\"{}\",\"commit\":\"{}\",\"measurement\":\"Linux /proc/self/status VmRSS and VmHWM; null on unsupported OS\"}}",
         env::consts::OS, env::consts::ARCH, rustc,
-        if cfg!(debug_assertions) { "debug" } else { "release" },
+        if cfg!(debug_assertions) {\n            "debug"\n        } else {\n            "release"\n        },
         env::var("GITHUB_SHA").unwrap_or_else(|_| "unknown".to_owned())
     );
     for scenario in scenarios {
@@ -158,9 +158,9 @@ fn run_parent(repetitions: usize, scale: usize, smoke: bool) -> Result<(), Strin
             for repetition in 0..repeats {
                 let output = Command::new(&current)
                     .args(["--child", model, scenario, &scale.to_string()])
-                    .output().map_err(|e| e.to_string())?;
+                    .output()\n                    .map_err(|e| e.to_string())?;
                 if !output.status.success() {
-                    return Err(format!("child {scenario}/{model} failed: {}", String::from_utf8_lossy(&output.stderr)));
+                    return Err(format!(\n                        "child {scenario}/{model} failed: {}",\n                        String::from_utf8_lossy(&output.stderr)\n                    ));
                 }
                 let line = String::from_utf8(output.stdout).map_err(|e| e.to_string())?;
                 for record in line.lines() {
