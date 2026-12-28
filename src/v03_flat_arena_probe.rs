@@ -905,7 +905,7 @@ fn capacity_snapshots_capture_peak_and_retained_flat_arena_capacity() {
         peak.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes
     );
 
-    machine.pop_task().unwrap();
+    machine.tasks.pop().unwrap();
     machine.pop_frame().unwrap();
     let after = machine.capacity_snapshot().unwrap();
     assert_eq!(machine.arena.len(), 0);
