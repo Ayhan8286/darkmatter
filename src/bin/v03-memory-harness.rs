@@ -304,7 +304,11 @@ fn run_parent(repetitions: usize, scale: usize, smoke: bool) -> Result<(), Strin
         env::consts::OS,
         env::consts::ARCH,
         rustc,
-        if cfg!(debug_assertions) { "debug" } else { "release" },
+        if cfg!(debug_assertions) {
+            "debug"
+        } else {
+            "release"
+        },
         env::var("GITHUB_SHA").unwrap_or_else(|_| "unknown".to_owned())
     );
     for scenario in scenarios {
