@@ -755,8 +755,10 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.fuel, scenario.fuel);
             }
             Workload::CleanupAfterFailure => {
-                let failed: Result<(), Error> = machine.with_temporary(scenario.slots_per_scope, |_machine, _outer| {
-                    Err(Error::InvalidTemporary)
+                let failed: Result<(), Error> = machine.with_temporary(scenario.slots_per_scope, |machine, _outer| {
+                    machine.with_temporary(scenario.slots_per_scope, |_machine, _inner| {
+                        Err(Error::InvalidTemporary)
+                    })
                 });
                 assert_eq!(failed, Err(Error::InvalidTemporary));
                 assert!(machine.temporary_scopes.is_empty());
