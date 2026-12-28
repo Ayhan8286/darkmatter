@@ -426,7 +426,8 @@ fn nested_temporary_scopes_release_in_lifo_order() {
 fn temporary_storage_is_released_after_closure_error() {
     let mut machine = test_machine();
     machine.push_frame(1, 0, 2).unwrap();
-    let result = machine.with_temporary(5, |_machine, _range| Err(Error::InvalidTemporary));
+    let result: Result<(), Error> =
+        machine.with_temporary(5, |_machine, _range| Err(Error::InvalidTemporary));
     assert_eq!(result, Err(Error::InvalidTemporary));
     assert_eq!(machine.arena.len(), 2);
     assert!(machine.temporary_scopes.is_empty());
