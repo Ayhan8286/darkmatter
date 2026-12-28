@@ -123,6 +123,27 @@ impl CapacitySnapshot {
     }
 }
 
+/// Logical live-storage counts captured alongside each capacity report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct LogicalSnapshot {
+    pub(crate) frame_depth: usize,
+    pub(crate) frame_slots: usize,
+    pub(crate) temporary_scope_depth: usize,
+    pub(crate) temporary_slots: usize,
+    pub(crate) task_entries: usize,
+}
+
+/// Fixed-size per-scenario evidence. The report itself does not allocate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ScenarioReport {
+    pub(crate) scenario_id: &'static str,
+    pub(crate) baseline: CapacitySnapshot,
+    pub(crate) high_water: CapacitySnapshot,
+    pub(crate) post_cleanup: CapacitySnapshot,
+    pub(crate) growth: GrowthLedger,
+    pub(crate) logical_post_cleanup: LogicalSnapshot,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
