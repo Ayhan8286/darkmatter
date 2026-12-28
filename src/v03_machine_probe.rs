@@ -127,15 +127,15 @@ impl Machine {
                     .checked_add(frame.locals.capacity())
                     .ok_or(MachineError::ArithmeticOverflow)
             })?;
-        let temporary_cell_capacity_elements = self
-            .temporary_regions
-            .borrow()
-            .iter()
-            .try_fold(0_usize, |total, cells| {
-                total
-                    .checked_add(cells.capacity())
-                    .ok_or(MachineError::ArithmeticOverflow)
-            })?;
+        let temporary_cell_capacity_elements =
+            self.temporary_regions
+                .borrow()
+                .iter()
+                .try_fold(0_usize, |total, cells| {
+                    total
+                        .checked_add(cells.capacity())
+                        .ok_or(MachineError::ArithmeticOverflow)
+                })?;
         let total_cell_capacity_elements = frame_cell_capacity_elements
             .checked_add(temporary_cell_capacity_elements)
             .ok_or(MachineError::ArithmeticOverflow)?;
