@@ -291,6 +291,39 @@ impl Machine {
         Ok(self.arena[range.base + index])
     }
 
+    fn copy_range(
+        &mut self,
+        source_base: usize,
+        destination_base: usize,
+        slots: usize,
+        fuel_cost: u64,
+    ) -> Result<(), Error> {
+        let source_end = source_base
+            .checked_add(slots)
+            .ok_or(Error::ArithmeticOverflow)?;
+        let destination_end = destination_base
+            .checked_add(slots)
+            .ok_or(Error::ArithmeticOverflow)?;
+        if source_end > self.arena.len() || destination_end > self.arena.len() {
+            return Err(Error::InvalidTemporary);
+        }
+
+        // Snapshot into a bounded arena temporary first. Destination mutation
+        // occurs only after the snapshot and complete fuel preflight succeed.
+        self.with_temporary(slots, |machine, snapshot| {
+            for offset in 0..slots {
+                let value = machine.arena[source_base + offset];
+                machine.write_temporary(snapshot, offset, value, 0)?;
+            }
+            machine.charge(fuel_cost)?;
+            for offset in 0..slots {
+                let value = machine.read_temporary(snapshot, offset)?;
+                machine.arena[destination_base + offset] = value;
+            }
+            Ok(())
+        })
+    }
+
     fn push_task(&mut self, task: u32) -> Result<(), Error> {
         if self.tasks.len() >= self.limits.max_tasks {
             return Err(Error::TaskLimit);
@@ -546,6 +579,51 @@ fn invalid_local_or_temporary_target_does_not_consume_fuel() {
             Ok(())
         })
         .unwrap();
+}
+
+#[test]
+fn overlapping_aggregate_copy_uses_snapshot_semantics() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 0, 5).unwrap();
+    for (index, value) in [1, 2, 3, 4].into_iter().enumerate() {
+        machine
+            .write_local(0, index, Cell::I64(value), 0)
+            .unwrap();
+    }
+
+    let frame_base = machine.frames[0].base;
+    machine.copy_range(frame_base, frame_base + 1, 3, 5).unwrap();
+
+    assert_eq!(
+        (0..4)
+            .map(|index| machine.read_local(0, index).unwrap())
+            .collect::<Vec<_>>(),
+        [Cell::I64(1), Cell::I64(1), Cell::I64(2), Cell::I64(3)]
+    );
+    assert_eq!(machine.fuel, 95);
+    assert_eq!(machine.arena.len(), 5);
+}
+
+#[test]
+fn return_value_is_copied_to_caller_before_callee_frame_pop() {
+    let mut machine = test_machine();
+    machine.push_frame(1, 0, 2).unwrap();
+    machine.write_local(0, 0, Cell::I64(0), 0).unwrap();
+
+    machine.push_frame(2, 0, 1).unwrap();
+    machine.write_local(1, 0, Cell::I64(42), 0).unwrap();
+
+    let caller_return_slot = machine.frames[0].base + 1;
+    let callee_return_slot = machine.frames[1].base;
+    machine
+        .copy_range(callee_return_slot, caller_return_slot, 1, 2)
+        .unwrap();
+    machine.pop_frame().unwrap();
+
+    assert_eq!(machine.read_local(0, 1), Ok(Cell::I64(42)));
+    assert_eq!(machine.frames.len(), 1);
+    assert_eq!(machine.arena.len(), 2);
+    assert_eq!(machine.fuel, 98);
 }
 
 #[test]
