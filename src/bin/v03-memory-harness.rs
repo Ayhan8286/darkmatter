@@ -139,38 +139,83 @@ fn opt(value: Option<u64>) -> String {
     value.map_or_else(|| "null".to_owned(), |v| v.to_string())
 }
 
+fn json_number(record: &str, key: &str) -> Option<u64> {
+    let marker = format!("\"{key}\":");
+    let value = record.split_once(&marker)?.1;
+    let digits: String = value.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
+fn median(values: &mut [u64]) -> Option<f64> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_unstable();
+    let middle = values.len() / 2;
+    Some(if values.len() % 2 == 0 {
+        (values[middle - 1] as f64 + values[middle] as f64) / 2.0
+    } else {
+        values[middle] as f64
+    })
+}
+
 fn run_parent(repetitions: usize, scale: usize, smoke: bool) -> Result<(), String> {
     let current = env::current_exe().map_err(|e| e.to_string())?;
     let scenarios: &[&str] = if smoke { &["W1"] } else { &SCENARIOS };
     let models = ["multi", "flat"];
     let repeats = if smoke { 1 } else { repetitions };
-    let rustc = Command::new("rustc").arg("--version").output().ok()
+    let rustc = Command::new("rustc")
+        .arg("--version")
+        .output()
+        .ok()
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
         .unwrap_or_else(|| "not-recorded".to_owned());
     println!(
         "{{\"kind\":\"environment\",\"os\":\"{}\",\"arch\":\"{}\",\"rustc\":\"{}\",\"allocator\":\"Rust default global allocator (platform-dependent)\",\"profile\":\"{}\",\"commit\":\"{}\",\"measurement\":\"Linux /proc/self/status VmRSS and VmHWM; null on unsupported OS\"}}",
-        env::consts::OS, env::consts::ARCH, rustc,
-        if cfg!(debug_assertions) {\n            "debug"\n        } else {\n            "release"\n        },
+        env::consts::OS,
+        env::consts::ARCH,
+        rustc,
+        if cfg!(debug_assertions) { "debug" } else { "release" },
         env::var("GITHUB_SHA").unwrap_or_else(|_| "unknown".to_owned())
     );
     for scenario in scenarios {
         for model in models {
+            let mut rss_samples = Vec::new();
+            let mut hwm_samples = Vec::new();
             for repetition in 0..repeats {
                 let output = Command::new(&current)
                     .args(["--child", model, scenario, &scale.to_string()])
-                    .output()\n                    .map_err(|e| e.to_string())?;
+                    .output()
+                    .map_err(|e| e.to_string())?;
                 if !output.status.success() {
-                    return Err(format!(\n                        "child {scenario}/{model} failed: {}",\n                        String::from_utf8_lossy(&output.stderr)\n                    ));
+                    return Err(format!(
+                        "child {scenario}/{model} failed: {}",
+                        String::from_utf8_lossy(&output.stderr)
+                    ));
                 }
                 let line = String::from_utf8(output.stdout).map_err(|e| e.to_string())?;
                 for record in line.lines() {
-                    if repetition == 0 {
-                        println!("{record}");
-                    } else {
-                        println!("{}", record.replace("\"kind\":\"sample\"", "\"kind\":\"sample-repetition\""));
+                    if let Some(value) = json_number(record, "peak_rss_kib") {
+                        rss_samples.push(value);
                     }
+                    if let Some(value) = json_number(record, "peak_hwm_kib") {
+                        hwm_samples.push(value);
+                    }
+                    let raw = record.strip_suffix('}').unwrap_or(record);
+                    println!("{raw},\"repetition\":{repetition}}}");
                 }
             }
+            let rss_median = median(&mut rss_samples);
+            let hwm_median = median(&mut hwm_samples);
+            let rss_max = rss_samples.iter().max().copied();
+            let hwm_max = hwm_samples.iter().max().copied();
+            println!(
+                "{{\"kind\":\"summary\",\"scenario\":\"{scenario}\",\"model\":\"{model}\",\"repetitions\":{repeats},\"scale\":{scale},\"peak_rss_median_kib\":{},\"peak_rss_max_kib\":{},\"peak_hwm_median_kib\":{},\"peak_hwm_max_kib\":{}}}",
+                rss_median.map_or_else(|| "null".to_owned(), |v| format!("{v:.1}")),
+                opt(rss_max),
+                hwm_median.map_or_else(|| "null".to_owned(), |v| format!("{v:.1}")),
+                opt(hwm_max)
+            );
         }
     }
     Ok(())
