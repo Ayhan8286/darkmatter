@@ -133,6 +133,18 @@ pub(crate) struct LogicalSnapshot {
     pub(crate) task_entries: usize,
 }
 
+impl LogicalSnapshot {
+    pub(crate) fn merge_high_water(self, other: Self) -> Self {
+        Self {
+            frame_depth: self.frame_depth.max(other.frame_depth),
+            frame_slots: self.frame_slots.max(other.frame_slots),
+            temporary_scope_depth: self.temporary_scope_depth.max(other.temporary_scope_depth),
+            temporary_slots: self.temporary_slots.max(other.temporary_slots),
+            task_entries: self.task_entries.max(other.task_entries),
+        }
+    }
+}
+
 /// Fixed-size per-scenario evidence. The report itself does not allocate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ScenarioReport {
@@ -141,6 +153,7 @@ pub(crate) struct ScenarioReport {
     pub(crate) high_water: CapacitySnapshot,
     pub(crate) post_cleanup: CapacitySnapshot,
     pub(crate) growth: GrowthLedger,
+    pub(crate) logical_high_water: LogicalSnapshot,
     pub(crate) logical_post_cleanup: LogicalSnapshot,
 }
 
