@@ -78,11 +78,11 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
     let mut temporary_buffers: Vec<Vec<u64>> = Vec::new();
     let mut flat_cells: Vec<u64> = Vec::new();
     let mut descriptors: Vec<usize> = Vec::new();
-    let mut tasks: Vec<u64> = Vec::new();
+    let tasks;
 
-    let frame_count = fixture.frames.saturating_mul(scale);
+    let frame_count = fixture.frames;
     let frame_slots = fixture.slots_per_frame.saturating_mul(scale);
-    let scope_count = fixture.scopes.saturating_mul(scale);
+    let scope_count = fixture.scopes;
     let scope_slots = fixture.slots_per_scope.saturating_mul(scale);
     let copy_count = fixture.copy_slots.saturating_mul(scale);
     let task_count = fixture.tasks.saturating_mul(scale);
@@ -107,25 +107,30 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
     }
 
     tasks = allocate(task_count)?;
-    if copy_count > 0 {
-        let mut scratch = allocate(copy_count)?;
+    let mut scratch = if copy_count > 0 { Some(allocate(copy_count)?) } else { None };
+    if let Some(values) = scratch.as_mut() {
         for iteration in 0..fixture.repetitions {
             let index = iteration % copy_count;
-            scratch[index] = iteration as u64;
-            black_box(&scratch);
+            values[index] = iteration as u64;
+            black_box(&*values);
         }
     }
-    black_box((&frame_buffers, &temporary_buffers, &flat_cells, &descriptors, &tasks));
+    black_box((&frame_buffers, &temporary_buffers, &flat_cells, &descriptors, &tasks, &scratch));
     let peak = memory_sample();
+    let storage_payload_bytes = (frame_buffers.iter().map(|v| v.capacity()).sum::<usize>()
+        + temporary_buffers.iter().map(|v| v.capacity()).sum::<usize>()
+        + flat_cells.capacity() + tasks.capacity() + scratch.as_ref().map_or(0, Vec::capacity))
+        .checked_mul(std::mem::size_of::<u64>()).unwrap_or(usize::MAX)
+        .saturating_add(descriptors.capacity().saturating_mul(std::mem::size_of::<usize>()))
+        .saturating_add(frame_buffers.capacity().saturating_mul(std::mem::size_of::<Vec<u64>>()))
+        .saturating_add(temporary_buffers.capacity().saturating_mul(std::mem::size_of::<Vec<u64>>()));
 
     // Keep allocations alive until after the peak sample, then let the child exit.
     println!(
         "{{\"kind\":\"sample\",\"scenario\":\"{scenario}\",\"model\":\"{model}\",\"scale\":{scale},\"baseline_rss_kib\":{},\"baseline_hwm_kib\":{},\"peak_rss_kib\":{},\"peak_hwm_kib\":{},\"logical_frame_count\":{frame_count},\"logical_frame_slots_each\":{frame_slots},\"logical_scope_count\":{scope_count},\"logical_scope_slots_each\":{scope_slots},\"task_entries\":{task_count},\"copy_slots\":{copy_count},\"repetitions\":{},\"storage_payload_bytes\":{}}}",
         opt(baseline.rss_kib), opt(baseline.hwm_kib), opt(peak.rss_kib), opt(peak.hwm_kib),
         fixture.repetitions,
-        (frame_buffers.iter().map(|v| v.capacity()).sum::<usize>()
-            + temporary_buffers.iter().map(|v| v.capacity()).sum::<usize>()
-            + flat_cells.capacity() + tasks.capacity()) * std::mem::size_of::<u64>()
+        storage_payload_bytes
     );
     Ok(())
 }
