@@ -26,12 +26,7 @@ pub(crate) struct GrowthCounter {
 }
 
 impl GrowthCounter {
-    fn record(
-        &mut self,
-        before: usize,
-        requested: usize,
-        after: usize,
-    ) -> Result<(), ()> {
+    fn record(&mut self, before: usize, requested: usize, after: usize) -> Result<(), ()> {
         self.reservation_calls = self.reservation_calls.checked_add(1).ok_or(())?;
         self.requested_additional_elements = self
             .requested_additional_elements
@@ -41,10 +36,7 @@ impl GrowthCounter {
             .capacity_before_elements
             .checked_add(before)
             .ok_or(())?;
-        self.capacity_after_elements = self
-            .capacity_after_elements
-            .checked_add(after)
-            .ok_or(())?;
+        self.capacity_after_elements = self.capacity_after_elements.checked_add(after).ok_or(())?;
         self.capacity_growth_elements = self
             .capacity_growth_elements
             .checked_add(after.saturating_sub(before))
@@ -77,14 +69,10 @@ impl GrowthLedger {
             GrowthClass::FrameDescriptors => &mut self.frame_descriptors,
             GrowthClass::FrameLocalCells => &mut self.frame_local_cells,
             GrowthClass::TaskEntries => &mut self.task_entries,
-            GrowthClass::TemporaryRegionDescriptors => {
-                &mut self.temporary_region_descriptors
-            }
+            GrowthClass::TemporaryRegionDescriptors => &mut self.temporary_region_descriptors,
             GrowthClass::TemporaryCells => &mut self.temporary_cells,
             GrowthClass::FlatArenaCells => &mut self.flat_arena_cells,
-            GrowthClass::TemporaryScopeDescriptors => {
-                &mut self.temporary_scope_descriptors
-            }
+            GrowthClass::TemporaryScopeDescriptors => &mut self.temporary_scope_descriptors,
         };
         counter
             .record(before, requested, after)
