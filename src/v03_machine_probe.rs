@@ -860,7 +860,9 @@ fn executes_shared_w0_to_w9_workload_matrix() {
             }
             Workload::FrameNesting => {
                 for id in 0..scenario.frames {
-                    machine.push_frame(id as u32, scenario.slots_per_frame).unwrap();
+                    machine
+                        .push_frame(id as u32, scenario.slots_per_frame)
+                        .unwrap();
                 }
                 assert_eq!(machine.frame_depth(), scenario.frames);
                 for _ in 0..scenario.frames {
@@ -869,43 +871,62 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.usage().frame_slots, 0);
             }
             Workload::RetainedCallerTemporary => {
-                machine.push_frame(1, scenario.slots_per_frame).unwrap();
-                machine.with_temporary(scenario.slots_per_scope, |machine, outer| {
-                    machine.write_temporary(outer, 0, Cell::I64(77), 0)?;
-                    machine.push_frame(2, scenario.slots_per_frame)?;
-                    machine.pop_frame()?;
-                    assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::I64(77)));
-                    Ok(())
-                }).unwrap();
+                machine
+                    .push_frame(1, scenario.slots_per_frame)
+                    .unwrap();
+                machine
+                    .with_temporary(scenario.slots_per_scope, |machine, outer| {
+                        machine.write_temporary(outer, 0, Cell::I64(77), 0)?;
+                        machine.push_frame(2, scenario.slots_per_frame)?;
+                        machine.pop_frame()?;
+                        assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::I64(77)));
+                        Ok(())
+                    })
+                    .unwrap();
                 assert_eq!(machine.usage().temporary_slots, 0);
                 assert_eq!(machine.usage().frame_slots, scenario.slots_per_frame);
             }
             Workload::NestedTemporaryScopes => {
-                machine.push_frame(1, scenario.slots_per_frame).unwrap();
-                machine.with_temporary(scenario.slots_per_scope, |machine, outer| {
-                    machine.with_temporary(scenario.slots_per_scope, |machine, middle| {
-                        machine.with_temporary(scenario.slots_per_scope, |machine, inner| {
-                            assert_eq!(machine.temporary_scope_depth(), scenario.temporary_scopes);
-                            machine.write_temporary(inner, 0, Cell::Bool(true), 0)?;
-                            assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::Empty));
-                            assert_eq!(machine.read_temporary(middle, 0), Ok(Cell::Empty));
-                            Ok(())
+                machine
+                    .push_frame(1, scenario.slots_per_frame)
+                    .unwrap();
+                machine
+                    .with_temporary(scenario.slots_per_scope, |machine, outer| {
+                        machine.with_temporary(scenario.slots_per_scope, |machine, middle| {
+                            machine.with_temporary(scenario.slots_per_scope, |machine, inner| {
+                                assert_eq!(
+                                    machine.temporary_scope_depth(),
+                                    scenario.temporary_scopes
+                                );
+                                machine.write_temporary(inner, 0, Cell::Bool(true), 0)?;
+                                assert_eq!(machine.read_temporary(outer, 0), Ok(Cell::Empty));
+                                assert_eq!(machine.read_temporary(middle, 0), Ok(Cell::Empty));
+                                Ok(())
+                            })
                         })
                     })
-                }).unwrap();
+                    .unwrap();
                 assert_eq!(machine.usage().temporary_scopes, 0);
             }
             Workload::OverlappingCopy => {
-                machine.push_frame(1, scenario.slots_per_frame).unwrap();
+                machine
+                    .push_frame(1, scenario.slots_per_frame)
+                    .unwrap();
                 for (slot, value) in [1, 2, 3, 4].into_iter().enumerate() {
                     machine.write_local(0, slot, Cell::I64(value), 0).unwrap();
                 }
-                machine.copy_frame_range(0, 0, 1, scenario.copy_slots, 2).unwrap();
+                machine
+                    .copy_frame_range(0, 0, 1, scenario.copy_slots, 2)
+                    .unwrap();
                 assert_eq!(machine.read_local(0, 3), Ok(Cell::I64(3)));
             }
             Workload::ReturnValueCopy => {
-                machine.push_frame(1, scenario.slots_per_frame).unwrap();
-                machine.push_frame(2, scenario.slots_per_frame).unwrap();
+                machine
+                    .push_frame(1, scenario.slots_per_frame)
+                    .unwrap();
+                machine
+                    .push_frame(2, scenario.slots_per_frame)
+                    .unwrap();
                 let returned = Cell::I64(42);
                 machine.write_local(1, 0, returned, 0).unwrap();
                 machine.write_local(0, 1, returned, 1).unwrap();
@@ -913,37 +934,55 @@ fn executes_shared_w0_to_w9_workload_matrix() {
                 assert_eq!(machine.read_local(0, 1), Ok(Cell::I64(42)));
             }
             Workload::RepeatedCopy => {
-                machine.push_frame(1, scenario.slots_per_frame).unwrap();
+                machine
+                    .push_frame(1, scenario.slots_per_frame)
+                    .unwrap();
                 for slot in 0..scenario.copy_slots {
-                    machine.write_local(0, slot, Cell::I64(slot as i64 + 1), 0).unwrap();
+                    machine
+                        .write_local(0, slot, Cell::I64(slot as i64 + 1), 0)
+                        .unwrap();
                 }
                 for _ in 0..scenario.repetitions {
-                    machine.copy_frame_range(0, 0, 3, scenario.copy_slots, 1).unwrap();
+                    machine
+                        .copy_frame_range(0, 0, 3, scenario.copy_slots, 1)
+                        .unwrap();
                 }
                 assert_eq!(machine.read_local(0, 5), Ok(Cell::I64(3)));
             }
             Workload::LimitBoundary => {
                 for id in 0..scenario.frames {
-                    machine.push_frame(id as u32, scenario.slots_per_frame).unwrap();
+                    machine
+                        .push_frame(id as u32, scenario.slots_per_frame)
+                        .unwrap();
                 }
-                assert_eq!(machine.push_frame(99, 1), Err(MachineError::FrameLimit));
+                assert_eq!(
+                    machine.push_frame(99, 1),
+                    Err(MachineError::FrameLimit)
+                );
                 assert_eq!(machine.frame_depth(), scenario.frames);
             }
             Workload::FuelBoundary => {
-                machine.push_frame(1, scenario.slots_per_frame).unwrap();
+                machine
+                    .push_frame(1, scenario.slots_per_frame)
+                    .unwrap();
                 assert_eq!(
                     machine.write_local(0, 0, Cell::I64(9), scenario.fuel + 1),
-                    Err(MachineError::FuelExhausted { required: scenario.fuel + 1, remaining: scenario.fuel })
+                    Err(MachineError::FuelExhausted {
+                        required: scenario.fuel + 1,
+                        remaining: scenario.fuel,
+                    })
                 );
                 assert_eq!(machine.read_local(0, 0), Ok(Cell::Empty));
                 assert_eq!(machine.fuel_remaining(), scenario.fuel);
             }
             Workload::CleanupAfterFailure => {
-                let failed: Result<(), MachineError> = machine.with_temporary(scenario.slots_per_scope, |machine, _outer| {
-                    machine.with_temporary(scenario.slots_per_scope, |_machine, _inner| {
-                        Err(MachineError::InvalidTemporary)
-                    })
-                });
+                let failed: Result<(), MachineError> =
+                    machine.with_temporary(scenario.slots_per_scope, |machine, _outer| {
+                        machine.with_temporary(
+                            scenario.slots_per_scope,
+                            |_machine, _inner| Err(MachineError::InvalidTemporary),
+                        )
+                    });
                 assert_eq!(failed, Err(MachineError::InvalidTemporary));
                 assert_eq!(machine.usage().temporary_slots, 0);
                 assert_eq!(machine.usage().temporary_scopes, 0);
