@@ -1607,3 +1607,8 @@ mod v03_machine_probe;
 // Isolated test-only single-arena execution-storage prototype.
 #[cfg(test)]
 mod v03_flat_arena_probe;
+
+
+// Shared deterministic workloads used by both v0.3 storage research probes.
+#[cfg(test)]
+mod v03_workload_matrix;
