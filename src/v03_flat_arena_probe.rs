@@ -901,7 +901,9 @@ fn capacity_snapshots_capture_peak_and_retained_flat_arena_capacity() {
 
     let peak = machine.peak_capacity_snapshot();
     assert!(peak.shared_cell_arena_capacity_elements >= 5);
-    assert!(peak.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes);
+    assert!(
+        peak.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes
+    );
 
     machine.pop_task().unwrap();
     machine.pop_frame().unwrap();
@@ -911,5 +913,7 @@ fn capacity_snapshots_capture_peak_and_retained_flat_arena_capacity() {
         after.shared_cell_arena_capacity_elements,
         peak.shared_cell_arena_capacity_elements
     );
-    assert!(after.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes);
+    assert!(
+        after.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes
+    );
 }
