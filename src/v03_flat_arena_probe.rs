@@ -586,13 +586,13 @@ fn overlapping_aggregate_copy_uses_snapshot_semantics() {
     let mut machine = test_machine();
     machine.push_frame(1, 0, 5).unwrap();
     for (index, value) in [1, 2, 3, 4].into_iter().enumerate() {
-        machine
-            .write_local(0, index, Cell::I64(value), 0)
-            .unwrap();
+        machine.write_local(0, index, Cell::I64(value), 0).unwrap();
     }
 
     let frame_base = machine.frames[0].base;
-    machine.copy_range(frame_base, frame_base + 1, 3, 5).unwrap();
+    machine
+        .copy_range(frame_base, frame_base + 1, 3, 5)
+        .unwrap();
 
     assert_eq!(
         (0..4)
