@@ -883,3 +883,33 @@ fn growth_ledger_records_actual_flat_arena_reservations() {
     assert!(growth.flat_arena_cells.capacity_after_elements >= 5);
     assert!(growth.flat_arena_cells.capacity_growth_elements >= 5);
 }
+
+#[test]
+fn capacity_snapshots_capture_peak_and_retained_flat_arena_capacity() {
+    let mut machine = test_machine();
+    let baseline = machine.capacity_snapshot().unwrap();
+
+    machine.push_frame(1, 0, 2).unwrap();
+    machine.push_task(1).unwrap();
+    machine
+        .with_temporary(3, |machine, _range| {
+            let during = machine.capacity_snapshot()?;
+            assert!(during.shared_cell_arena_capacity_elements >= 5);
+            Ok(())
+        })
+        .unwrap();
+
+    let peak = machine.peak_capacity_snapshot();
+    assert!(peak.shared_cell_arena_capacity_elements >= 5);
+    assert!(peak.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes);
+
+    machine.pop_task().unwrap();
+    machine.pop_frame().unwrap();
+    let after = machine.capacity_snapshot().unwrap();
+    assert_eq!(machine.arena.len(), 0);
+    assert_eq!(
+        after.shared_cell_arena_capacity_elements,
+        peak.shared_cell_arena_capacity_elements
+    );
+    assert!(after.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes);
+}
