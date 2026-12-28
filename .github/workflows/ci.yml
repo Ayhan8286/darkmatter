@@ -34,6 +34,9 @@ jobs:
       - name: Smoke-test v0.3 memory harness
         run: cargo run --release --bin v03-memory-harness -- --smoke
 
+      - name: Measure fresh-process W0-W9 memory envelope
+        run: cargo run --release --bin v03-memory-harness -- --repetitions 3 --scale 4096
+
       - name: Smoke-test CLI
         run: |
           cargo run -- check examples/hello.dm
