@@ -95,6 +95,7 @@ struct Machine {
     fuel_remaining: u64,
     growth: GrowthLedger,
     peak_capacity: CapacitySnapshot,
+    peak_logical: crate::v03_growth_probe::LogicalSnapshot,
 }
 
 impl Machine {
@@ -108,6 +109,7 @@ impl Machine {
             fuel_remaining: fuel,
             growth: GrowthLedger::default(),
             peak_capacity: CapacitySnapshot::default(),
+            peak_logical: crate::v03_growth_probe::LogicalSnapshot::default(),
         }
     }
 
@@ -157,10 +159,23 @@ impl Machine {
             .capacity_snapshot()
             .expect("research capacity snapshot arithmetic");
         self.peak_capacity = self.peak_capacity.merge_high_water(current);
+        let usage = self.usage();
+        let logical = crate::v03_growth_probe::LogicalSnapshot {
+            frame_depth: self.frame_depth(),
+            frame_slots: usage.frame_slots,
+            temporary_scope_depth: self.temporary_scope_depth(),
+            temporary_slots: usage.temporary_slots,
+            task_entries: self.task_depth(),
+        };
+        self.peak_logical = self.peak_logical.merge_high_water(logical);
     }
 
     fn peak_capacity_snapshot(&self) -> CapacitySnapshot {
         self.peak_capacity
+    }
+
+    fn peak_logical_snapshot(&self) -> crate::v03_growth_probe::LogicalSnapshot {
+        self.peak_logical
     }
 
     fn frame_depth(&self) -> usize {
@@ -1073,6 +1088,7 @@ fn executes_shared_w0_to_w9_workload_matrix() {
             high_water: machine.peak_capacity_snapshot(),
             post_cleanup: machine.capacity_snapshot().unwrap(),
             growth: machine.growth_ledger(),
+            logical_high_water: machine.peak_logical_snapshot(),
             logical_post_cleanup: LogicalSnapshot {
                 frame_depth: machine.frame_depth(),
                 frame_slots: machine.usage().frame_slots,
@@ -1092,6 +1108,10 @@ fn executes_shared_w0_to_w9_workload_matrix() {
             >= report.baseline.total_vector_payload_capacity_bytes);
         assert_eq!(report.logical_post_cleanup.temporary_scope_depth, 0);
         assert_eq!(report.logical_post_cleanup.temporary_slots, 0);
+        assert!(report.logical_high_water.frame_depth >= report.logical_post_cleanup.frame_depth);
+        assert!(report.logical_high_water.frame_slots >= report.logical_post_cleanup.frame_slots);
+        assert!(report.logical_high_water.temporary_scope_depth >= report.logical_post_cleanup.temporary_scope_depth);
+        assert!(report.logical_high_water.temporary_slots >= report.logical_post_cleanup.temporary_slots);
     }
 }
 
