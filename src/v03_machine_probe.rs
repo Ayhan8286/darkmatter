@@ -1093,3 +1093,33 @@ fn growth_ledger_records_actual_multi_buffer_reservations() {
     assert_eq!(growth.temporary_region_descriptors.reservation_calls, 1);
     assert!(growth.temporary_cells.capacity_growth_elements >= 3);
 }
+
+#[test]
+fn capacity_snapshots_capture_peak_and_post_cleanup_multi_buffer_storage() {
+    let mut machine = test_machine();
+    let baseline = machine.capacity_snapshot().unwrap();
+
+    machine.push_frame(1, 2).unwrap();
+    machine.push_task(Task::Evaluate(1)).unwrap();
+    machine
+        .with_temporary(3, |machine, _range| {
+            let during = machine.capacity_snapshot()?;
+            assert!(during.frame_cell_capacity_elements >= 2);
+            assert!(during.temporary_cell_capacity_elements >= 3);
+            Ok(())
+        })
+        .unwrap();
+
+    let peak = machine.peak_capacity_snapshot();
+    assert!(peak.frame_cell_capacity_elements >= 2);
+    assert!(peak.temporary_cell_capacity_elements >= 3);
+    assert!(peak.total_vector_payload_capacity_bytes >= baseline.total_vector_payload_capacity_bytes);
+
+    machine.pop_task().unwrap();
+    machine.pop_frame().unwrap();
+    let after = machine.capacity_snapshot().unwrap();
+    assert_eq!(after.frame_cell_capacity_elements, 0);
+    assert_eq!(after.temporary_cell_capacity_elements, 0);
+    assert!(after.temporary_descriptor_capacity_elements >= peak.temporary_descriptor_capacity_elements);
+    assert!(after.total_vector_payload_capacity_bytes < peak.total_vector_payload_capacity_bytes);
+}
