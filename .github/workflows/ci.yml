@@ -31,6 +31,9 @@ jobs:
       - name: Run tests
         run: cargo test --all-targets
 
+      - name: Smoke-test v0.3 memory harness
+        run: cargo run --release --bin v03-memory-harness -- --smoke
+
       - name: Smoke-test CLI
         run: |
           cargo run -- check examples/hello.dm
