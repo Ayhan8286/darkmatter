@@ -5,7 +5,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
-use crate::v03_growth_probe::{GrowthClass, GrowthLedger};
+use crate::v03_growth_probe::{CapacitySnapshot, GrowthClass, GrowthLedger};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Limits {
@@ -84,6 +84,7 @@ struct Machine {
     tasks: Vec<u32>,
     fuel: u64,
     growth: GrowthLedger,
+    peak_capacity: CapacitySnapshot,
 }
 
 impl Machine {
@@ -96,11 +97,37 @@ impl Machine {
             tasks: Vec::new(),
             fuel,
             growth: GrowthLedger::default(),
+            peak_capacity: CapacitySnapshot::default(),
         }
     }
 
     fn growth_ledger(&self) -> GrowthLedger {
         self.growth
+    }
+
+    fn capacity_snapshot(&self) -> Result<CapacitySnapshot, Error> {
+        let footprint = self.footprint()?;
+        Ok(CapacitySnapshot {
+            frame_descriptor_capacity_elements: self.frames.capacity(),
+            frame_cell_capacity_elements: 0,
+            temporary_descriptor_capacity_elements: self.temporary_scopes.capacity(),
+            temporary_cell_capacity_elements: 0,
+            task_capacity_elements: self.tasks.capacity(),
+            shared_cell_arena_capacity_elements: self.arena.capacity(),
+            total_cell_capacity_elements: self.arena.capacity(),
+            total_vector_payload_capacity_bytes: footprint.total_vector_payload_capacity_bytes,
+        })
+    }
+
+    fn update_peak_capacity(&mut self) {
+        let current = self
+            .capacity_snapshot()
+            .expect("research capacity snapshot arithmetic");
+        self.peak_capacity = self.peak_capacity.merge_high_water(current);
+    }
+
+    fn peak_capacity_snapshot(&self) -> CapacitySnapshot {
+        self.peak_capacity
     }
 
     fn live_frame_slots(&self) -> usize {
@@ -178,6 +205,7 @@ impl Machine {
             local_slots,
             temporary_depth_at_entry: self.temporary_scopes.len(),
         });
+        self.update_peak_capacity();
         Ok(())
     }
 
@@ -276,6 +304,7 @@ impl Machine {
             slots,
             frame_depth,
         });
+        self.update_peak_capacity();
 
         // Restore the exact stack checkpoint on success, error, or host unwind.
         let outcome = catch_unwind(AssertUnwindSafe(|| {
@@ -377,6 +406,7 @@ impl Machine {
             self.tasks.capacity(),
         );
         self.tasks.push(task);
+        self.update_peak_capacity();
         Ok(())
     }
 
