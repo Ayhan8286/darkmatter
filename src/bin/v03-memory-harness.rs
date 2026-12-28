@@ -166,7 +166,6 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
     let mut temporary_buffers: Vec<Vec<u64>> = Vec::new();
     let mut flat_cells: Vec<u64> = Vec::new();
     let mut descriptors: Vec<usize> = Vec::new();
-    let tasks;
 
     let frame_count = fixture.frames;
     let frame_slots = fixture.slots_per_frame.saturating_mul(scale);
@@ -189,16 +188,22 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
             temporary_buffers.push(allocate(scope_slots)?);
         }
     } else {
-        let cells = frame_count.checked_mul(frame_slots)
-            .and_then(|v| scope_count.checked_mul(scope_slots).and_then(|t| v.checked_add(t)))
+        let cells = frame_count
+            .checked_mul(frame_slots)
+            .and_then(|v| {
+                scope_count
+                    .checked_mul(scope_slots)
+                    .and_then(|t| v.checked_add(t))
+            })
             .ok_or_else(|| "cell count overflow".to_owned())?;
         flat_cells = allocate(cells)?;
-        descriptors.try_reserve_exact(frame_count.saturating_add(scope_count))
+        descriptors
+            .try_reserve_exact(frame_count.saturating_add(scope_count))
             .map_err(|e| e.to_string())?;
         descriptors.resize(frame_count.saturating_add(scope_count), 0);
     }
 
-    tasks = allocate(task_count)?;
+    let tasks = allocate(task_count)?;
     let mut scratch = if copy_count > 0 {
         Some(allocate(copy_count)?)
     } else {
@@ -221,12 +226,30 @@ fn child(model: &str, scenario: &str, scale: usize) -> Result<(), String> {
     ));
     let peak = memory_sample();
     let storage_payload_bytes = (frame_buffers.iter().map(|v| v.capacity()).sum::<usize>()
-        + temporary_buffers.iter().map(|v| v.capacity()).sum::<usize>()
-        + flat_cells.capacity() + tasks.capacity() + scratch.as_ref().map_or(0, Vec::capacity))
-        .checked_mul(std::mem::size_of::<u64>()).unwrap_or(usize::MAX)
-        .saturating_add(descriptors.capacity().saturating_mul(std::mem::size_of::<usize>()))
-        .saturating_add(frame_buffers.capacity().saturating_mul(std::mem::size_of::<Vec<u64>>()))
-        .saturating_add(temporary_buffers.capacity().saturating_mul(std::mem::size_of::<Vec<u64>>()));
+        + temporary_buffers
+            .iter()
+            .map(|v| v.capacity())
+            .sum::<usize>()
+        + flat_cells.capacity()
+        + tasks.capacity()
+        + scratch.as_ref().map_or(0, Vec::capacity))
+    .checked_mul(std::mem::size_of::<u64>())
+    .unwrap_or(usize::MAX)
+    .saturating_add(
+        descriptors
+            .capacity()
+            .saturating_mul(std::mem::size_of::<usize>()),
+    )
+    .saturating_add(
+        frame_buffers
+            .capacity()
+            .saturating_mul(std::mem::size_of::<Vec<u64>>()),
+    )
+    .saturating_add(
+        temporary_buffers
+            .capacity()
+            .saturating_mul(std::mem::size_of::<Vec<u64>>()),
+    );
 
     // Keep allocations alive until after the peak sample, then let the child exit.
     println!(
@@ -338,10 +361,18 @@ fn main() -> ExitCode {
         }
     } else {
         let smoke = args.iter().any(|arg| arg == "--smoke");
-        let repetitions = args.iter().position(|arg| arg == "--repetitions")
-            .and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(3);
-        let scale = args.iter().position(|arg| arg == "--scale")
-            .and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_SCALE);
+        let repetitions = args
+            .iter()
+            .position(|arg| arg == "--repetitions")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(3);
+        let scale = args
+            .iter()
+            .position(|arg| arg == "--scale")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(DEFAULT_SCALE);
         run_parent(repetitions, scale, smoke)
     };
     match result {
