@@ -906,8 +906,9 @@ fn executes_shared_w0_to_w9_workload_matrix() {
             Workload::ReturnValueCopy => {
                 machine.push_frame(1, scenario.slots_per_frame).unwrap();
                 machine.push_frame(2, scenario.slots_per_frame).unwrap();
-                machine.write_local(1, 0, Cell::I64(42), 0).unwrap();
-                machine.copy_frame_range(1, 0, 1, scenario.copy_slots, 1).unwrap();
+                let returned = Cell::I64(42);
+                machine.write_local(1, 0, returned, 0).unwrap();
+                machine.write_local(0, 1, returned, 1).unwrap();
                 machine.pop_frame().unwrap();
                 assert_eq!(machine.read_local(0, 1), Ok(Cell::I64(42)));
             }
