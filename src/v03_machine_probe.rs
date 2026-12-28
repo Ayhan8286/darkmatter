@@ -296,7 +296,10 @@ impl Machine {
         slots: usize,
         fuel_cost: u64,
     ) -> Result<(), MachineError> {
-        let frame = self.frames.get(frame_index).ok_or(MachineError::InvalidLocal)?;
+        let frame = self
+            .frames
+            .get(frame_index)
+            .ok_or(MachineError::InvalidLocal)?;
         let source_end = source_start
             .checked_add(slots)
             .ok_or(MachineError::ArithmeticOverflow)?;
