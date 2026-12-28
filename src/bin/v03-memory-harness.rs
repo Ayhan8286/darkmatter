@@ -144,9 +144,12 @@ fn run_parent(repetitions: usize, scale: usize, smoke: bool) -> Result<(), Strin
     let scenarios: &[&str] = if smoke { &["W1"] } else { &SCENARIOS };
     let models = ["multi", "flat"];
     let repeats = if smoke { 1 } else { repetitions };
+    let rustc = Command::new("rustc").arg("--version").output().ok()
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        .unwrap_or_else(|| "not-recorded".to_owned());
     println!(
         "{{\"kind\":\"environment\",\"os\":\"{}\",\"arch\":\"{}\",\"rustc\":\"{}\",\"allocator\":\"Rust default global allocator (platform-dependent)\",\"profile\":\"{}\",\"commit\":\"{}\",\"measurement\":\"Linux /proc/self/status VmRSS and VmHWM; null on unsupported OS\"}}",
-        env::consts::OS, env::consts::ARCH, option_env!("RUSTC_VERSION").unwrap_or("not-recorded"),
+        env::consts::OS, env::consts::ARCH, rustc,
         if cfg!(debug_assertions) { "debug" } else { "release" },
         env::var("GITHUB_SHA").unwrap_or_else(|_| "unknown".to_owned())
     );
