@@ -958,8 +958,8 @@ fn temporary_and_frame_storage_limits_are_checked_independently() {
 
 #[test]
 fn executes_shared_w0_to_w9_workload_matrix() {
-    use crate::v03_workload_matrix::{MATRIX, Workload};
     use crate::v03_growth_probe::{LogicalSnapshot, ScenarioReport};
+    use crate::v03_workload_matrix::{MATRIX, Workload};
 
     let mut reports: [Option<ScenarioReport>; 10] = [None; 10];
     for (index, scenario) in MATRIX.into_iter().enumerate() {
@@ -1104,14 +1104,22 @@ fn executes_shared_w0_to_w9_workload_matrix() {
         let report = reports[index].expect("every workload emits one report");
         assert_eq!(report.scenario_id, scenario.id);
         assert_eq!(report.baseline, CapacitySnapshot::default());
-        assert!(report.high_water.total_vector_payload_capacity_bytes
-            >= report.baseline.total_vector_payload_capacity_bytes);
+        assert!(
+            report.high_water.total_vector_payload_capacity_bytes
+                >= report.baseline.total_vector_payload_capacity_bytes
+        );
         assert_eq!(report.logical_post_cleanup.temporary_scope_depth, 0);
         assert_eq!(report.logical_post_cleanup.temporary_slots, 0);
         assert!(report.logical_high_water.frame_depth >= report.logical_post_cleanup.frame_depth);
         assert!(report.logical_high_water.frame_slots >= report.logical_post_cleanup.frame_slots);
-        assert!(report.logical_high_water.temporary_scope_depth >= report.logical_post_cleanup.temporary_scope_depth);
-        assert!(report.logical_high_water.temporary_slots >= report.logical_post_cleanup.temporary_slots);
+        assert!(
+            report.logical_high_water.temporary_scope_depth
+                >= report.logical_post_cleanup.temporary_scope_depth
+        );
+        assert!(
+            report.logical_high_water.temporary_slots
+                >= report.logical_post_cleanup.temporary_slots
+        );
     }
 }
 
