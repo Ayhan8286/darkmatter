@@ -2778,7 +2778,6 @@ mod semantic_tests {
             std::mem::size_of::<Span>(),
         );
     }
-
 }
 
 const MAX_CALL_DEPTH: usize = 256;
