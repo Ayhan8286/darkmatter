@@ -1583,3 +1583,35 @@ mod tests {
         );
     }
 }
+
+// Isolated test-only research prototype; not part of the language pipeline.
+#[cfg(test)]
+mod v03_layout_probe;
+
+// Isolated test-only bounded storage and copy prototype.
+#[cfg(test)]
+mod v03_arena_probe;
+
+// Isolated test-only frame lifetime and aggregate-budget prototype.
+#[cfg(test)]
+mod v03_frame_probe;
+
+// Isolated test-only unified concurrent resource-ledger prototype.
+#[cfg(test)]
+mod v03_budget_probe;
+
+// Isolated test-only scoped execution-machine prototype.
+#[cfg(test)]
+mod v03_machine_probe;
+
+// Isolated test-only single-arena execution-storage prototype.
+#[cfg(test)]
+mod v03_flat_arena_probe;
+
+// Shared deterministic workloads used by both v0.3 storage research probes.
+#[cfg(test)]
+mod v03_workload_matrix;
+
+// Fixed-size allocation-growth instrumentation shared by v0.3 research probes.
+#[cfg(test)]
+mod v03_growth_probe;
