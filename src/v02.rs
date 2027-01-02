@@ -2763,6 +2763,22 @@ mod semantic_tests {
                 .contains("unavailable local slot")
         );
     }
+
+    #[test]
+    fn reports_v02_host_type_sizes_for_resource_research() {
+        eprintln!(
+            "V02_TYPE_SIZES bytes: Token={} TokenKind={} Expr={} ExprKind={} TypedExpr={} TypedExprKind={} RuntimeValue={} Span={}",
+            std::mem::size_of::<Token>(),
+            std::mem::size_of::<TokenKind>(),
+            std::mem::size_of::<Expr>(),
+            std::mem::size_of::<ExprKind>(),
+            std::mem::size_of::<TypedExpr>(),
+            std::mem::size_of::<TypedExprKind>(),
+            std::mem::size_of::<RuntimeValue>(),
+            std::mem::size_of::<Span>(),
+        );
+    }
+
 }
 
 const MAX_CALL_DEPTH: usize = 256;
